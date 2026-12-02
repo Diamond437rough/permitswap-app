@@ -40,9 +40,15 @@ A bad value shows up as a message on the page instead of a blank screen.
 
 ## What is here
 
-- `src/config.ts` reads and validates the environment.
-- `src/chain.ts` builds the SDK `Reader` from it.
-- `src/components/ChainStatus.tsx` reads the factory and shows the pool count. It exists to prove the SDK runs in a browser bundle, replace it with real screens.
-- `test/` holds the config tests.
+- Live factory pool discovery and pool status reads.
+- Freighter wallet connection and SDK XDR signing.
+- Swap, add-liquidity and remove-liquidity quote surfaces.
+- SDK authorization diagnostics before transactions.
+- Factory pool creation and issuer authorization actions.
+- Responsive pool, liquidity and issuer views.
+- `src/chain.ts` builds the SDK Reader from environment configuration.
+- `test/` holds configuration tests.
 
-There is no wallet connection, routing, state library or styling yet. `@stellar/stellar-sdk` makes the bundle large, so split it if load time matters.
+The app intentionally does not add charts, historical volume or TVL. Its numeric pool state comes only from live contract reads and SDK quotes.
+
+There is no wallet connection beyond Freighter, no routing state library and no backend. `@stellar/stellar-sdk` makes the bundle large, so the production build warns when chunk splitting could improve load time.
