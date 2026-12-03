@@ -44,25 +44,7 @@ interface PoolView {
 
 type Tab = "swap" | "pools" | "liquidity" | "create" | "issuer";
 
-const UNIT = 10_000_000n;
-const short = (id: string) => id.length > 14 ? `${id.slice(0, 6)}...${id.slice(-5)}` : id;
-
-function units(value: bigint, decimals = 7, precision = 4) {
-  const base = 10n ** BigInt(decimals);
-  const whole = value / base;
-  const fraction = value % base;
-  if (!fraction) return whole.toString();
-  const digits = fraction.toString().padStart(decimals, "0").slice(0, precision).replace(/0+$/, "");
-  return digits ? `${whole}.${digits}` : whole.toString();
-}
-
-function parseUnits(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed || !/^\d*(\.\d*)?$/.test(trimmed)) return 0n;
-  const [whole = "0", fraction = ""] = trimmed.split(".");
-  if (fraction.length > 7) throw new Error("Use no more than 7 decimal places");
-  return BigInt(whole || "0") * UNIT + BigInt(fraction.padEnd(7, "0") || "0");
-}
+import { UNIT, short, units, exactUnits, parseUnits } from "./lib/amounts";
 
 export function App({ chain }: { chain: Chain | Error }) {
   if (chain instanceof Error) {
@@ -431,7 +413,7 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
         <div className="panel swap-panel">
           <div className="panel-heading"><div><p className="eyebrow">POSITION</p><h2>Liquidity</h2></div><select value={pool.id} onChange={(e) => setSelectedPool(e.target.value)}>{pools.map((item) => <option key={item.id} value={item.id}>{item.assets[0].symbol} / {item.assets[1].symbol}</option>)}</select></div>
           <div className="segment-control"><button className={mode === "add" ? "active" : ""} onClick={() => setMode("add")}>Add</button><button className={mode === "remove" ? "active" : ""} onClick={() => setMode("remove")}>Remove</button></div>
-          {mode === "add" ? <><label className="amount-box"><span className="amount-label">{pool.assets[0].symbol} amount</span><div className="amount-row"><input value={amountA} onChange={(e) => setAmountA(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[0].symbol}</span></div></label><label className="amount-box"><span className="amount-label">{pool.assets[1].symbol} amount</span><div className="amount-row"><input value={amountB} onChange={(e) => setAmountB(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[1].symbol}</span></div></label></> : <label className="amount-box"><span className="amount-label">LP shares to remove</span><div className="amount-row"><input value={shares} onChange={(e) => setShares(e.target.value)} placeholder="0.00" /><button className="max-button" onClick={() => setShares(units(balance))}>MAX</button></div></label>}
+          {mode === "add" ? <><label className="amount-box"><span className="amount-label">{pool.assets[0].symbol} amount</span><div className="amount-row"><input value={amountA} onChange={(e) => setAmountA(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[0].symbol}</span></div></label><label className="amount-box"><span className="amount-label">{pool.assets[1].symbol} amount</span><div className="amount-row"><input value={amountB} onChange={(e) => setAmountB(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[1].symbol}</span></div></label></> : <label className="amount-box"><span className="amount-label">LP shares to remove</span><div className="amount-row"><input value={shares} onChange={(e) => setShares(e.target.value)} placeholder="0.00" /><button className="max-button" onClick={() => setShares(exactUnits(balance))}>MAX</button></div></label>}
           {mode === "add" && addQuote && <div className="quote-grid"><span>LP shares<strong>{units(addQuote.shares)}</strong></span><span>{pool.assets[0].symbol}<strong>{units(addQuote.amountA, pool.assets[0].decimals)}</strong></span><span>{pool.assets[1].symbol}<strong>{units(addQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
           {mode === "remove" && removeQuote && <div className="quote-grid"><span>{pool.assets[0].symbol}<strong>{units(removeQuote.amountA, pool.assets[0].decimals)}</strong></span><span>{pool.assets[1].symbol}<strong>{units(removeQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
           {error && <div className="inline-alert error">{error}</div>}
