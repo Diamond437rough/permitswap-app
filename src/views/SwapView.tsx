@@ -19,6 +19,12 @@ import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon, ShieldIcon } from "../components/Icons";
 import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
+import {
+  SLIPPAGE_BPS,
+  minimumReceived,
+  slippagePercent,
+  transactionMessage,
+} from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import type { PoolView } from "../lib/pools";
 import { DiagnosisCard, EmptyState } from "../components/States";
@@ -31,6 +37,7 @@ export function SwapView({
   wallet,
   networkOk,
   connect,
+  refresh,
 }: {
   chain: Chain;
   pools: PoolView[];
@@ -39,6 +46,7 @@ export function SwapView({
   wallet: string;
   networkOk: boolean;
   connect: () => void;
+  refresh: () => void;
 }) {
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [direction, setDirection] = useState(0);
@@ -49,6 +57,7 @@ export function SwapView({
   const [result, setResult] = useState<{
     hash: string;
     amountOut: bigint;
+    quoted: bigint;
   } | null>(null);
   const [error, setError] = useState("");
 
@@ -64,7 +73,6 @@ export function SwapView({
     let active = true;
     setQuote(null);
     setDiagnosis(null);
-    setResult(null);
     const run = async () => {
       setError("");
       try {
@@ -118,6 +126,7 @@ export function SwapView({
     setError("");
     setResult(null);
     try {
+      if (!quote) throw new Error("Wait for a current quote.");
       const amountIn = parseUnits(amount);
       const check = await diagnoseSwap(chain.reader, pool.id, {
         sender: wallet,
@@ -139,11 +148,13 @@ export function SwapView({
         tokenIn: inAsset.id,
         amountIn,
         recipient: wallet,
-        slippageBps: 50,
+        minOut: minimumReceived(quote.amountOut),
+        slippageBps: SLIPPAGE_BPS,
       });
-      setResult(res);
+      setResult({ ...res, quoted: quote.amountOut });
+      refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(transactionMessage(e));
     } finally {
       setBusy(false);
     }
@@ -232,7 +243,7 @@ export function SwapView({
               <span>
                 Minimum received
                 <strong>
-                  {units((quote.amountOut * 9950n) / 10000n, outAsset.decimals)}
+                  {units(minimumReceived(quote.amountOut), outAsset.decimals)}
                 </strong>
               </span>
             </div>
@@ -241,13 +252,27 @@ export function SwapView({
           {quote && (
             <p className="quote-note">
               Estimate based on the pool fee. The hook may change the fee; your
-              0.5% slippage minimum protects the trade.
+              {slippagePercent}% slippage minimum protects the trade.
             </p>
           )}
-          {error && <div className="inline-alert error">{error}</div>}
+          {error && (
+            <div
+              className={
+                error === "Cancelled in wallet."
+                  ? "inline-alert"
+                  : "inline-alert error"
+              }
+            >
+              {error}
+            </div>
+          )}
           {result && (
             <div className="success-card">
-              <strong>Swap submitted</strong>
+              <strong>
+                Received {units(result.amountOut, outAsset.decimals, 7)}{" "}
+                {outAsset.symbol} (quoted{" "}
+                {units(result.quoted, outAsset.decimals, 7)})
+              </strong>
               <a
                 href={explorerUrl(chain.config, "tx", result.hash)}
                 target="_blank"

@@ -246,6 +246,7 @@ function AppContent({ chain }: { chain: Chain }) {
             wallet={wallet}
             networkOk={networkOk}
             connect={connect}
+            refresh={() => setRefresh((n) => n + 1)}
           />
         )}
         {tab === "pools" && (
