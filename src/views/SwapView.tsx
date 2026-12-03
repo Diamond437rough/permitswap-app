@@ -125,7 +125,10 @@ export function SwapView({
     return (
       <EmptyState
         title="Your market starts here"
-        text="Connect a factory in your configuration to discover permissioned pools, or create one when your deployment is ready."
+        text={
+          "Connect a factory in your configuration to discover permissioned " +
+          "pools, or create one when your deployment is ready."
+        }
       />
     );
 

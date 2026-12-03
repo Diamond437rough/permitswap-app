@@ -16,6 +16,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write src scripts test",
+    "format:check": "prettier --check src scripts test",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

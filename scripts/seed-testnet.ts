@@ -1,6 +1,11 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Asset, Keypair, Operation, rpc } from "../../permitswap-sdk/node_modules/@stellar/stellar-sdk/lib/esm/index.js";
+import {
+  Asset,
+  Keypair,
+  Operation,
+  rpc,
+} from "../../permitswap-sdk/node_modules/@stellar/stellar-sdk/lib/esm/index.js";
 import {
   FactoryClient,
   Invoker,

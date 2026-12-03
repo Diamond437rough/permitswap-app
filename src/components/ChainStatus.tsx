@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 
-type Pools = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; count: number; first: string[] };
+type Pools =
+  | { state: "loading" }
+  | { state: "error"; message: string }
+  | { state: "ready"; count: number; first: string[] };
 
 /** Reads the factory over the rpc. It is here to show the sdk works in the browser, replace it freely. */
 export function ChainStatus({ chain }: { chain: Chain }) {
@@ -22,7 +25,11 @@ export function ChainStatus({ chain }: { chain: Chain }) {
         ]);
         if (!cancelled) setPools({ state: "ready", count, first });
       } catch (e) {
-        if (!cancelled) setPools({ state: "error", message: e instanceof Error ? e.message : String(e) });
+        if (!cancelled)
+          setPools({
+            state: "error",
+            message: e instanceof Error ? e.message : String(e),
+          });
       }
     })();
     return () => {
@@ -39,7 +46,11 @@ export function ChainStatus({ chain }: { chain: Chain }) {
       <dt>Factory</dt>
       <dd>
         {config.factoryId ? (
-          <a href={explorerUrl(config, "contract", config.factoryId)} target="_blank" rel="noreferrer">
+          <a
+            href={explorerUrl(config, "contract", config.factoryId)}
+            target="_blank"
+            rel="noreferrer"
+          >
             {config.factoryId}
           </a>
         ) : (
@@ -52,7 +63,8 @@ export function ChainStatus({ chain }: { chain: Chain }) {
           <dd data-testid="pools">
             {pools.state === "loading" && "loading"}
             {pools.state === "error" && `could not read: ${pools.message}`}
-            {pools.state === "ready" && `${pools.count} (${pools.first.length} listed)`}
+            {pools.state === "ready" &&
+              `${pools.count} (${pools.first.length} listed)`}
           </dd>
         </>
       )}
