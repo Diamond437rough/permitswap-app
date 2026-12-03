@@ -7,7 +7,9 @@ export const minimumReceived = (amount: bigint) =>
 
 export function transactionMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return /reject|declin|cancel/i.test(message)
-    ? "Cancelled in wallet."
-    : message;
+  if (/cancel|declin|user.*reject/i.test(message))
+    return "Cancelled in wallet.";
+  if (/Contract error #\d+/i.test(message))
+    return "The contract refused this transaction.";
+  return message;
 }

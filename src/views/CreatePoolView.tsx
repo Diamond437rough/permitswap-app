@@ -1,27 +1,11 @@
-import { useEffect, useState } from "react";
-import {
-  FactoryClient,
-  Invoker,
-  PoolClient,
-  diagnoseAddLiquidity,
-  diagnoseRemoveLiquidity,
-  diagnoseSwap,
-  lpBalance,
-  quoteAddLiquidity,
-  quoteRemoveLiquidity,
-  quoteSwap,
-  setAuthorization,
-  type Diagnosis,
-  type RemoveLiquidityQuote,
-  type SwapQuote,
-} from "@permitswap/sdk";
+import { useState } from "react";
+import { FactoryClient, Invoker } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { ArrowIcon, ShieldIcon } from "../components/Icons";
-import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
+import { ArrowIcon } from "../components/Icons";
+import { short } from "../lib/amounts";
+import { transactionMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
-import type { PoolView } from "../lib/pools";
-import { DiagnosisCard, EmptyState } from "../components/States";
 
 export function CreatePoolView({
   chain,
@@ -71,7 +55,7 @@ export function CreatePoolView({
       setHash(result.hash);
       onCreated(result.pool);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(transactionMessage(e));
     } finally {
       setBusy(false);
     }
@@ -87,7 +71,7 @@ export function CreatePoolView({
           </div>
         </div>
         <label className="field">
-          <span>Asset A contract</span>
+          <span>First asset contract</span>
           <input
             value={tokenA}
             onChange={(e) => setTokenA(e.target.value)}
@@ -95,7 +79,7 @@ export function CreatePoolView({
           />
         </label>
         <label className="field">
-          <span>Asset B contract</span>
+          <span>Second asset contract</span>
           <input
             value={tokenB}
             onChange={(e) => setTokenB(e.target.value)}
@@ -112,7 +96,17 @@ export function CreatePoolView({
             onChange={(e) => setFee(e.target.value)}
           />
         </label>
-        {error && <div className="inline-alert error">{error}</div>}
+        {error && (
+          <div
+            className={
+              error === "Cancelled in wallet."
+                ? "inline-alert"
+                : "inline-alert error"
+            }
+          >
+            {error}
+          </div>
+        )}
         {hash && (
           <div className="success-card">
             <strong>Pool created</strong>

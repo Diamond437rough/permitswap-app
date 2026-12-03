@@ -1,27 +1,9 @@
-import { useEffect, useState } from "react";
-import {
-  FactoryClient,
-  Invoker,
-  PoolClient,
-  diagnoseAddLiquidity,
-  diagnoseRemoveLiquidity,
-  diagnoseSwap,
-  lpBalance,
-  quoteAddLiquidity,
-  quoteRemoveLiquidity,
-  quoteSwap,
-  setAuthorization,
-  type Diagnosis,
-  type RemoveLiquidityQuote,
-  type SwapQuote,
-} from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { ArrowIcon, ShieldIcon } from "../components/Icons";
-import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
-import { walletSigner } from "../lib/wallet";
+import { ArrowIcon } from "../components/Icons";
+import { EmptyState } from "../components/States";
+import { short, units } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
-import { DiagnosisCard, EmptyState } from "../components/States";
 
 export function PoolsView({
   chain,

@@ -1,30 +1,25 @@
 import { useEffect, useState } from "react";
 import {
-  FactoryClient,
   Invoker,
   PoolClient,
   diagnoseAddLiquidity,
   diagnoseRemoveLiquidity,
-  diagnoseSwap,
   lpBalance,
   quoteAddLiquidity,
   quoteRemoveLiquidity,
-  quoteSwap,
-  setAuthorization,
   type Diagnosis,
   type RemoveLiquidityQuote,
-  type SwapQuote,
 } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { ArrowIcon, ShieldIcon } from "../components/Icons";
-import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
-import { walletSigner } from "../lib/wallet";
-import type { PoolView } from "../lib/pools";
+import { ArrowIcon } from "../components/Icons";
 import { ShareTransfer } from "../components/ShareTransfer";
 import { Position } from "../components/Position";
-import { SLIPPAGE_BPS, transactionMessage } from "../lib/trading";
 import { DiagnosisCard, EmptyState } from "../components/States";
+import { units, exactUnits, parseUnits } from "../lib/amounts";
+import type { PoolView } from "../lib/pools";
+import { SLIPPAGE_BPS, transactionMessage } from "../lib/trading";
+import { walletSigner } from "../lib/wallet";
 
 export function LiquidityView({
   chain,
@@ -66,6 +61,25 @@ export function LiquidityView({
     const run = async () => {
       setError("");
       try {
+        if (wallet) {
+          const check =
+            mode === "add"
+              ? await diagnoseAddLiquidity(chain.reader, pool.id, {
+                  provider: wallet,
+                  lpRecipient: wallet,
+                })
+              : await diagnoseRemoveLiquidity(chain.reader, pool.id, {
+                  owner: wallet,
+                  recipient: wallet,
+                });
+          if (active) setDiagnosis(check);
+          const nextBalance = await lpBalance(
+            chain.reader,
+            pool.config.lpToken,
+            wallet,
+          );
+          if (active) setBalance(nextBalance);
+        }
         if (mode === "add") {
           const a = amountA ? parseUnits(amountA) : 0n;
           const b = amountB ? parseUnits(amountB) : 0n;
@@ -73,34 +87,16 @@ export function LiquidityView({
             const next = await quoteAddLiquidity(chain.reader, pool.id, a, b);
             if (active) setQuote(next);
           }
-          if (wallet) {
-            const next = await diagnoseAddLiquidity(chain.reader, pool.id, {
-              provider: wallet,
-              lpRecipient: wallet,
-            });
-            if (active) setDiagnosis(next);
-          }
         } else {
-          const s = shares ? parseUnits(shares) : 0n;
-          if (s > 0n) {
-            const next = await quoteRemoveLiquidity(chain.reader, pool.id, s);
+          const value = shares ? parseUnits(shares) : 0n;
+          if (value > 0n) {
+            const next = await quoteRemoveLiquidity(
+              chain.reader,
+              pool.id,
+              value,
+            );
             if (active) setQuote(next);
           }
-          if (wallet) {
-            const next = await diagnoseRemoveLiquidity(chain.reader, pool.id, {
-              owner: wallet,
-              recipient: wallet,
-            });
-            if (active) setDiagnosis(next);
-          }
-        }
-        if (wallet) {
-          const next = await lpBalance(
-            chain.reader,
-            pool.config.lpToken,
-            wallet,
-          );
-          if (active) setBalance(next);
         }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : String(e));

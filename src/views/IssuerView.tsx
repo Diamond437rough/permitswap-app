@@ -1,27 +1,13 @@
-import { useEffect, useState } from "react";
-import {
-  FactoryClient,
-  Invoker,
-  PoolClient,
-  diagnoseAddLiquidity,
-  diagnoseRemoveLiquidity,
-  diagnoseSwap,
-  lpBalance,
-  quoteAddLiquidity,
-  quoteRemoveLiquidity,
-  quoteSwap,
-  setAuthorization,
-  type Diagnosis,
-  type RemoveLiquidityQuote,
-  type SwapQuote,
-} from "@permitswap/sdk";
+import { useState } from "react";
+import { Invoker, setAuthorization } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { ArrowIcon, ShieldIcon } from "../components/Icons";
-import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
-import { walletSigner } from "../lib/wallet";
+import { ArrowIcon } from "../components/Icons";
+import { ClawbackForm } from "../components/ClawbackForm";
+import { short } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
-import { DiagnosisCard, EmptyState } from "../components/States";
+import { transactionMessage } from "../lib/trading";
+import { walletSigner } from "../lib/wallet";
 
 export function IssuerView({
   chain,
@@ -29,12 +15,14 @@ export function IssuerView({
   wallet,
   networkOk,
   connect,
+  refresh,
 }: {
   chain: Chain;
   pools: PoolView[];
   wallet: string;
   networkOk: boolean;
   connect: () => void;
+  refresh: () => void;
 }) {
   const [asset, setAsset] = useState("");
   const [address, setAddress] = useState("");
@@ -58,8 +46,9 @@ export function IssuerView({
         authorized,
       );
       setHash(result.hash);
+      refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(transactionMessage(e));
     } finally {
       setBusy(false);
     }
@@ -67,71 +56,90 @@ export function IssuerView({
 
   return (
     <section className="form-layout">
-      <div className="panel form-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">AUTHORIZED ISSUER</p>
-            <h2>Update authorization</h2>
+      <div>
+        <div className="panel form-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">AUTHORIZED ISSUER</p>
+              <h2>Update authorization</h2>
+              <p>The connected wallet must be the issuer of this asset.</p>
+            </div>
           </div>
-        </div>
-        <label className="field">
-          <span>Asset contract</span>
-          <input
-            value={asset}
-            onChange={(e) => setAsset(e.target.value)}
-            placeholder="C..."
-          />
-        </label>
-        <label className="field">
-          <span>Wallet or pool address</span>
-          <input
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="G... or C..."
-          />
-        </label>
-        <div className="segment-control issuer-mode">
-          <button
-            className={authorized ? "active" : ""}
-            onClick={() => setAuthorized(true)}
-          >
-            Authorize
-          </button>
-          <button
-            className={!authorized ? "active" : ""}
-            onClick={() => setAuthorized(false)}
-          >
-            Revoke
-          </button>
-        </div>
-        {error && <div className="inline-alert error">{error}</div>}
-        {hash && (
-          <div className="success-card">
-            <strong>Authorization submitted</strong>
-            <a
-              href={explorerUrl(chain.config, "tx", hash)}
-              target="_blank"
-              rel="noreferrer"
+          <label className="field">
+            <span>Asset contract</span>
+            <input
+              value={asset}
+              onChange={(e) => setAsset(e.target.value)}
+              placeholder="C..."
+            />
+          </label>
+          <label className="field">
+            <span>Wallet or pool address</span>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="G... or C..."
+            />
+          </label>
+          <div className="segment-control issuer-mode">
+            <button
+              className={authorized ? "active" : ""}
+              onClick={() => setAuthorized(true)}
             >
-              View transaction <ArrowIcon size={14} />
-            </a>
+              Authorize
+            </button>
+            <button
+              className={!authorized ? "active" : ""}
+              onClick={() => setAuthorized(false)}
+            >
+              Revoke
+            </button>
           </div>
-        )}
-        <button
-          className="primary-button"
-          disabled={
-            busy || (Boolean(wallet) && !networkOk) || !asset || !address
-          }
-          onClick={execute}
-        >
-          {busy
-            ? "Confirm in wallet"
-            : wallet
-              ? authorized
-                ? "Authorize address"
-                : "Revoke address"
-              : "Connect issuer wallet"}
-        </button>
+          {error && (
+            <div
+              className={
+                error === "Cancelled in wallet."
+                  ? "inline-alert"
+                  : "inline-alert error"
+              }
+            >
+              {error}
+            </div>
+          )}
+          {hash && (
+            <div className="success-card">
+              <strong>Authorization submitted</strong>
+              <a
+                href={explorerUrl(chain.config, "tx", hash)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View transaction <ArrowIcon size={14} />
+              </a>
+            </div>
+          )}
+          <button
+            className="primary-button"
+            disabled={
+              busy || (Boolean(wallet) && !networkOk) || !asset || !address
+            }
+            onClick={execute}
+          >
+            {busy
+              ? "Confirm in wallet"
+              : wallet
+                ? authorized
+                  ? "Authorize address"
+                  : "Revoke address"
+                : "Connect issuer wallet"}
+          </button>
+        </div>
+        <ClawbackForm
+          chain={chain}
+          wallet={wallet}
+          networkOk={networkOk}
+          refresh={refresh}
+        />
       </div>
       <aside className="preflight-column">
         <div className="pool-summary">

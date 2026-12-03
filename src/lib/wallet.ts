@@ -1,4 +1,5 @@
 import {
+  getAddress,
   getNetworkDetails,
   requestAccess,
   signTransaction,
@@ -30,6 +31,10 @@ export function walletSigner(address: string, passphrase: string) {
   return xdrSigner(address, passphrase, async (xdr) => {
     if (!(await walletOnNetwork(passphrase))) {
       throw new Error("Switch your wallet to Stellar testnet before signing.");
+    }
+    const current = await getAddress();
+    if (current.error || current.address !== address) {
+      throw new Error("Your wallet account changed. Reconnect before signing.");
     }
     const result = await signTransaction(xdr, {
       networkPassphrase: passphrase,

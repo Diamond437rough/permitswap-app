@@ -16,6 +16,9 @@ describe("trade protection", () => {
     expect(transactionMessage(new Error("User declined"))).toBe(
       "Cancelled in wallet.",
     );
+    expect(transactionMessage(new Error("Contract error #5"))).toBe(
+      "The contract refused this transaction.",
+    );
     expect(transactionMessage(new Error("Network unavailable"))).toBe(
       "Network unavailable",
     );
