@@ -21,6 +21,8 @@ import { ArrowIcon, ShieldIcon } from "../components/Icons";
 import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
 import { walletSigner } from "../lib/wallet";
 import type { PoolView } from "../lib/pools";
+import { Position } from "../components/Position";
+import { SLIPPAGE_BPS, transactionMessage } from "../lib/trading";
 import { DiagnosisCard, EmptyState } from "../components/States";
 
 export function LiquidityView({
@@ -31,6 +33,7 @@ export function LiquidityView({
   wallet,
   networkOk,
   connect,
+  refresh,
 }: {
   chain: Chain;
   pools: PoolView[];
@@ -39,6 +42,7 @@ export function LiquidityView({
   wallet: string;
   networkOk: boolean;
   connect: () => void;
+  refresh: () => void;
 }) {
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [mode, setMode] = useState<"add" | "remove">("add");
@@ -51,6 +55,7 @@ export function LiquidityView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<string>("");
+  const [positionVersion, setPositionVersion] = useState(0);
 
   useEffect(() => {
     if (!pool) return;
@@ -148,16 +153,18 @@ export function LiquidityView({
               amountA: parseUnits(amountA),
               amountB: parseUnits(amountB),
               lpRecipient: wallet,
-              slippageBps: 50,
+              slippageBps: SLIPPAGE_BPS,
             })
           : await client.removeLiquidity({
               shares: parseUnits(shares),
               recipient: wallet,
-              slippageBps: 50,
+              slippageBps: SLIPPAGE_BPS,
             });
       setResult(res.hash);
+      setPositionVersion((n) => n + 1);
+      refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(transactionMessage(e));
     } finally {
       setBusy(false);
     }
@@ -321,17 +328,12 @@ export function LiquidityView({
         </div>
       </div>
       <aside className="preflight-column">
-        <div className="pool-summary">
-          <p className="eyebrow">YOUR POSITION</p>
-          <div className="position-value">
-            <strong>{units(balance)}</strong>
-            <span>LP shares</span>
-          </div>
-          <div className="summary-row">
-            <span>Pool share</span>
-            <strong>Live balance</strong>
-          </div>
-        </div>
+        <Position
+          chain={chain}
+          pool={pool}
+          wallet={wallet}
+          refresh={positionVersion}
+        />
         <DiagnosisCard diagnosis={diagnosis} wallet={wallet} />
       </aside>
     </section>
