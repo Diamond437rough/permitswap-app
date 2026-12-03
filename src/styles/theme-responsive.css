@@ -98,3 +98,19 @@
 .transfer-panel .preflight-card {
   margin-bottom: 14px;
 }
+
+.route-assets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.route-assets select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 8px;
+  background: #fbfcfb;
+  color: var(--ink);
+}

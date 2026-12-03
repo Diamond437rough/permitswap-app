@@ -12,6 +12,7 @@ import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
 import { EmptyState } from "../components/States";
+import { RouteAssets } from "../components/RouteAssets";
 import { SwapDetails } from "../components/SwapDetails";
 import { UNIT, short, units, parseUnits } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
@@ -21,6 +22,7 @@ import {
   slippagePercent,
   transactionMessage,
 } from "../lib/trading";
+import { routeAssets } from "../lib/routing";
 import { useRoute } from "../lib/useRoute";
 import { walletSigner } from "../lib/wallet";
 
@@ -46,6 +48,8 @@ export function SwapView({
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [direction, setDirection] = useState(0);
   const [automatic, setAutomatic] = useState(false);
+  const [autoIn, setAutoIn] = useState("");
+  const [autoOut, setAutoOut] = useState("");
   const [amount, setAmount] = useState("");
   const [quote, setQuote] = useState<SwapQuote | null>(null);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
@@ -56,11 +60,18 @@ export function SwapView({
     quoted: bigint;
   } | null>(null);
   const [error, setError] = useState("");
+  const assets = routeAssets(pools);
+  const inId =
+    automatic && autoIn ? autoIn : (pool?.assets[direction]?.id ?? "");
+  const outId =
+    automatic && autoOut
+      ? autoOut
+      : (pool?.assets[direction === 0 ? 1 : 0]?.id ?? "");
   const routeState = useRoute(
     chain,
     pools,
-    pool?.assets[direction]?.id ?? "",
-    pool?.assets[direction === 0 ? 1 : 0]?.id ?? "",
+    inId,
+    outId,
     amount,
     wallet,
     automatic,
@@ -118,8 +129,11 @@ export function SwapView({
       />
     );
 
-  const inAsset = pool.assets[direction]!;
-  const outAsset = pool.assets[direction === 0 ? 1 : 0]!;
+  const inAsset =
+    assets.find((asset) => asset.id === inId) ?? pool.assets[direction]!;
+  const outAsset =
+    assets.find((asset) => asset.id === outId) ??
+    pool.assets[direction === 0 ? 1 : 0]!;
   const route = routeState.route;
   const displayQuote = automatic ? route : quote;
 
@@ -244,6 +258,21 @@ export function SwapView({
               Best route
             </button>
           </div>
+          {automatic && (
+            <RouteAssets
+              assets={assets}
+              input={inId}
+              output={outId}
+              onInput={(id) => {
+                setAutoIn(id);
+                setResult(null);
+              }}
+              onOutput={(id) => {
+                setAutoOut(id);
+                setResult(null);
+              }}
+            />
+          )}
           {automatic && route && (
             <div className="quote-note">
               Route:{" "}
@@ -298,7 +327,13 @@ export function SwapView({
 
           <button
             className="swap-direction"
-            onClick={() => setDirection((direction + 1) % 2)}
+            onClick={() => {
+              if (automatic) {
+                setAutoIn(outId);
+                setAutoOut(inId);
+                setResult(null);
+              } else setDirection((direction + 1) % 2);
+            }}
             aria-label="Reverse swap direction"
           >
             <ArrowIcon />
@@ -424,8 +459,8 @@ export function SwapView({
       <SwapDetails
         chain={chain}
         pool={pool}
-        inAsset={inAsset}
-        outAsset={outAsset}
+        inAsset={automatic ? pool.assets[0] : inAsset}
+        outAsset={automatic ? pool.assets[1] : outAsset}
         diagnosis={diagnosis}
         wallet={wallet}
         automatic={automatic}

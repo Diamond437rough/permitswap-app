@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Router, type Route } from "@permitswap/sdk";
+import { type Route } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import type { PoolView } from "./pools";
+import { findRoute } from "./routing";
 import { parseUnits } from "./amounts";
 
 export function useRoute(
@@ -27,17 +28,17 @@ export function useRoute(
     setLoading(true);
     const timer = window.setTimeout(async () => {
       try {
+        if (tokenIn === tokenOut)
+          throw new Error("Choose two different assets.");
         const value = parseUnits(amount);
         if (value <= 0n) throw new Error("Enter an amount greater than zero.");
-        const router = new Router(
+        const next = await findRoute(
           chain.reader,
           pools.map((pool) => pool.id),
-        );
-        const next = await router.quote(
           tokenIn,
           tokenOut,
           value,
-          wallet ? { sender: wallet, recipient: wallet } : {},
+          wallet,
         );
         if (active) {
           setRoute(next ?? null);
