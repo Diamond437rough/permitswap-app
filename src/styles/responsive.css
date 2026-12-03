@@ -1,0 +1,159 @@
+@media (max-width: 980px) {
+  .app-shell {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding-inline: 12px;
+  }
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .brand > span:last-child,
+  .main-nav button:not(.active) span,
+  .main-nav button {
+    font-size: 0;
+  }
+  .main-nav button {
+    justify-content: center;
+    padding: 0;
+  }
+  .nav-glyph {
+    font-size: 17px;
+  }
+  .issuer-link {
+    justify-content: center;
+    font-size: 0;
+  }
+  .network-label {
+    display: none;
+  }
+  .network-pill {
+    justify-content: center;
+  }
+  .trade-layout,
+  .form-layout {
+    grid-template-columns: minmax(380px, 580px) 280px;
+  }
+  .pool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    height: 64px;
+    display: block;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    padding: 6px 8px;
+    background: rgba(247, 249, 247, 0.96);
+    backdrop-filter: blur(12px);
+  }
+  .brand,
+  .sidebar-bottom {
+    display: none;
+  }
+  .main-nav {
+    height: 52px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin: 0;
+  }
+  .main-nav button {
+    height: 52px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 8px;
+  }
+  .main-nav button:not(.active) span {
+    display: block;
+    font-size: 17px;
+  }
+  .main-nav button:not(.active) {
+    color: #758078;
+  }
+  .main-nav button svg {
+    width: 18px;
+  }
+  .workspace {
+    min-height: calc(100vh - 64px);
+    padding-bottom: 64px;
+  }
+  .topbar {
+    height: 82px;
+    padding: 0 18px;
+  }
+  .topbar h1 {
+    font-size: 21px;
+  }
+  .eyebrow {
+    font-size: 9px;
+  }
+  .wallet-button {
+    min-width: 42px;
+    width: 42px;
+    padding: 0;
+    font-size: 0;
+  }
+  .wallet-button.connected {
+    min-width: 42px;
+    width: 42px;
+    justify-content: center;
+  }
+  .wallet-button.connected > span:nth-child(2),
+  .wallet-button svg {
+    display: none;
+  }
+  .wallet-button:not(.connected) {
+    width: auto;
+    min-width: 128px;
+    font-size: 11px;
+  }
+  .trade-layout,
+  .form-layout {
+    display: block;
+    margin: 18px auto;
+    padding: 0 14px;
+  }
+  .swap-panel,
+  .form-panel {
+    padding: 16px;
+  }
+  .preflight-column {
+    margin-top: 12px;
+  }
+  .amount-box {
+    height: 104px;
+  }
+  .amount-row input,
+  .amount-row strong {
+    font-size: 26px;
+  }
+  .quote-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pool-grid {
+    grid-template-columns: 1fr;
+    padding: 0 14px;
+  }
+  .section-toolbar {
+    height: 72px;
+    padding: 0 14px;
+  }
+  .inline-alert {
+    margin-inline: 14px;
+  }
+}

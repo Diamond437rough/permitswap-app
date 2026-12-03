@@ -1,0 +1,174 @@
+.section-toolbar {
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.section-toolbar h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.secondary-button,
+.max-button {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 12px;
+  color: #526057;
+  background: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pool-grid {
+  max-width: 1120px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.pool-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  background: white;
+  box-shadow: 0 10px 24px rgba(31, 47, 38, 0.035);
+}
+.pool-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.asset-pair {
+  position: relative;
+  width: 58px;
+  height: 34px;
+}
+.asset-orb {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+}
+.asset-orb.first {
+  left: 0;
+  background: #4d7462;
+}
+.asset-orb.second {
+  left: 24px;
+  background: #98a99f;
+}
+.mini-status {
+  border-radius: 12px;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.mini-status.clear {
+  color: #2f7255;
+  background: #edf5f1;
+}
+.mini-status.waiting {
+  color: #956137;
+  background: #fbf3e9;
+}
+.pool-card h3 {
+  margin: 16px 0 5px;
+  font-size: 17px;
+}
+.pool-card h3 span {
+  color: #abb4ae;
+}
+.pool-name {
+  height: 30px;
+  margin: 0;
+  color: #89928d;
+  font-size: 10px;
+}
+.reserve-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.reserve-grid div {
+  min-width: 0;
+  border: 1px solid #edf0ed;
+  border-radius: 7px;
+  padding: 9px;
+}
+.reserve-grid span {
+  display: block;
+  color: #939d96;
+  font-size: 9px;
+}
+.reserve-grid strong {
+  display: block;
+  overflow: hidden;
+  margin-top: 5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.pool-card-meta {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #edf0ed;
+  color: #7c8780;
+  font-size: 9px;
+}
+.pool-card-meta a {
+  color: #65756c;
+  text-decoration: none;
+}
+.card-action {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 12px;
+  color: var(--green-dark);
+  background: #edf3ef;
+  font-size: 11px;
+  font-weight: 800;
+}
+.loading-card,
+.empty-state {
+  max-width: 1064px;
+  margin: 0 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  padding: 28px;
+  color: #7c8780;
+  font-size: 12px;
+}
+.empty-state {
+  margin: 34px auto;
+  text-align: center;
+}
+.empty-state h2 {
+  margin: 12px 0 6px;
+  color: var(--ink);
+  font-size: 18px;
+}
+.empty-state p {
+  margin: 0;
+}

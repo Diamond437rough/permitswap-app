@@ -21,6 +21,7 @@ import { ArrowIcon, ShieldIcon } from "../components/Icons";
 import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
 import { walletSigner } from "../lib/wallet";
 import type { PoolView } from "../lib/pools";
+import { ShareTransfer } from "../components/ShareTransfer";
 import { Position } from "../components/Position";
 import { SLIPPAGE_BPS, transactionMessage } from "../lib/trading";
 import { DiagnosisCard, EmptyState } from "../components/States";
@@ -293,7 +294,17 @@ export function LiquidityView({
               </span>
             </div>
           )}
-          {error && <div className="inline-alert error">{error}</div>}
+          {error && (
+            <div
+              className={
+                error === "Cancelled in wallet."
+                  ? "inline-alert"
+                  : "inline-alert error"
+              }
+            >
+              {error}
+            </div>
+          )}
           {result && (
             <div className="success-card">
               <strong>Liquidity update submitted</strong>
@@ -326,6 +337,17 @@ export function LiquidityView({
                     : "Remove liquidity"}
           </button>
         </div>
+        <ShareTransfer
+          chain={chain}
+          pool={pool.id}
+          lpToken={pool.config.lpToken}
+          wallet={wallet}
+          networkOk={networkOk}
+          refresh={() => {
+            setPositionVersion((n) => n + 1);
+            refresh();
+          }}
+        />
       </div>
       <aside className="preflight-column">
         <Position

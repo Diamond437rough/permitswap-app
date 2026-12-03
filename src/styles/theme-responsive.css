@@ -1,0 +1,100 @@
+@media (max-width: 1200px) {
+  .intro-band {
+    margin-left: 28px;
+    margin-right: 28px;
+  }
+}
+@media (max-width: 980px) {
+  .app-shell {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  .intro-band {
+    min-height: 200px;
+  }
+  .trade-layout,
+  .form-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 280px);
+  }
+}
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+  }
+  .sidebar {
+    height: 70px;
+    padding: 5px;
+    background: #122e28;
+    border: 0;
+  }
+  .main-nav {
+    height: 60px;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .main-nav button {
+    height: 60px;
+    font-size: 9px;
+    gap: 3px;
+  }
+  .main-nav button:not(.active) {
+    color: #aac0b6;
+  }
+  .mobile-issuer {
+    display: flex !important;
+  }
+  .workspace {
+    padding-bottom: 80px;
+  }
+  .topbar {
+    height: 74px;
+    padding: 0 18px;
+  }
+  .intro-band {
+    min-height: 0;
+    margin: 16px 14px 0;
+    padding: 25px 23px;
+  }
+  .intro-band h2 {
+    font-size: 31px;
+  }
+  .intro-band p {
+    font-size: 12px;
+  }
+  .intro-aside {
+    display: none !important;
+  }
+  .intro-band:after {
+    right: -200px;
+  }
+  .trade-layout,
+  .form-layout {
+    display: block;
+    margin: 16px auto;
+    padding: 0 14px;
+  }
+  .swap-panel,
+  .form-panel {
+    padding: 19px;
+  }
+  .preflight-column {
+    margin-top: 12px;
+  }
+  .empty-state {
+    margin: 16px 14px;
+  }
+}
+
+.transfer-panel {
+  margin-top: 20px;
+}
+.transfer-panel h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+.transfer-panel > p:not(.eyebrow) {
+  color: #61786b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.transfer-panel .preflight-card {
+  margin-bottom: 14px;
+}
