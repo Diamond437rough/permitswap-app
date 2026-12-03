@@ -23,6 +23,7 @@ export function useLiquidityQuote(
   wallet: string,
   mode: LiquidityMode,
   input: LiquidityAmounts,
+  version: number,
 ) {
   const [addQuote, setAddQuote] = useState<AddLiquidityQuote | null>(null);
   const [removeQuote, setRemoveQuote] = useState<RemoveLiquidityQuote | null>(
@@ -84,7 +85,16 @@ export function useLiquidityQuote(
       active = false;
       window.clearTimeout(timer);
     };
-  }, [pool, mode, input.a, input.b, input.shares, wallet, chain.reader]);
+  }, [
+    pool,
+    mode,
+    input.a,
+    input.b,
+    input.shares,
+    wallet,
+    chain.reader,
+    version,
+  ]);
 
   return {
     addQuote,

@@ -56,7 +56,7 @@ export function LiquidityView({
     error,
     setDiagnosis,
     setError,
-  } = useLiquidityQuote(chain, pool, wallet, mode, input);
+  } = useLiquidityQuote(chain, pool, wallet, mode, input, positionVersion);
 
   if (!pool)
     return (
