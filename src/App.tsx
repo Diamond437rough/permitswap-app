@@ -15,13 +15,13 @@ import {
   quoteRemoveLiquidity,
   quoteSwap,
   setAuthorization,
-  xdrSigner,
   type Diagnosis,
   type PoolConfig,
   type RemoveLiquidityQuote,
   type SwapQuote,
 } from "@permitswap/sdk";
-import { getAddress, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { getAddress, isConnected } from "@stellar/freighter-api";
+import { connectWallet, walletOnNetwork, walletSigner } from "./lib/wallet";
 import type { Chain } from "./chain";
 import { explorerUrl } from "./config";
 import { ArrowIcon, CopyIcon, ShieldIcon, SwapIcon } from "./components/Icons";
@@ -50,11 +50,15 @@ export function App({ chain }: { chain: Chain | Error }) {
   if (chain instanceof Error) {
     return <main className="config-error"><ShieldIcon size={24} /><h1>Configuration needs attention</h1><p role="alert">{chain.message}</p></main>;
   }
+  return <AppContent chain={chain} />;
+}
 
+function AppContent({ chain }: { chain: Chain }) {
   const { config, reader } = chain;
   const [tab, setTab] = useState<Tab>("swap");
   const [wallet, setWallet] = useState("");
   const [walletBusy, setWalletBusy] = useState(false);
+  const [networkOk, setNetworkOk] = useState(false);
   const [walletError, setWalletError] = useState("");
   const [pools, setPools] = useState<PoolView[]>([]);
   const [poolLoading, setPoolLoading] = useState(false);
@@ -67,6 +71,17 @@ export function App({ chain }: { chain: Chain | Error }) {
       if (result.isConnected) getAddress().then((r) => { if (!r.error) setWallet(r.address); });
     }).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!wallet) { setNetworkOk(false); return; }
+    let active = true;
+    const check = () => walletOnNetwork(config.network.passphrase)
+      .then((ok) => { if (active) setNetworkOk(ok); })
+      .catch(() => { if (active) setNetworkOk(false); });
+    void check();
+    const timer = window.setInterval(check, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [wallet, config.network.passphrase]);
 
   useEffect(() => {
     if (!config.factoryId) return;
@@ -109,9 +124,7 @@ export function App({ chain }: { chain: Chain | Error }) {
     setWalletBusy(true);
     setWalletError("");
     try {
-      const result = await requestAccess();
-      if (result.error) throw new Error(result.error.message);
-      setWallet(result.address);
+      setWallet(await connectWallet());
     } catch (e) {
       setWalletError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -165,19 +178,20 @@ export function App({ chain }: { chain: Chain | Error }) {
 
         <div className="intro-band"><div><span className="intro-kicker"><span className="status-dot" /> BUILT FOR PERMISSIONED MARKETS</span><h2>Liquidity with permission<br className="intro-break" /> built in.</h2><p>Trade and provide liquidity for regulated assets, using the authorization already managed by their issuers.</p></div><div className="intro-aside"><ShieldIcon size={24} /><span>ISSUER AUTHORIZATION</span><strong>Checked on-chain,<br />before you sign.</strong></div></div>
 
+        {wallet && !networkOk && <div className="inline-alert error" role="alert">Switch your wallet to Stellar testnet before signing.</div>}
         {walletError && <div className="inline-alert error" role="alert">{walletError}</div>}
 
-        {tab === "swap" && <SwapView chain={chain} pools={pools} selectedPool={selectedPool} setSelectedPool={setSelectedPool} wallet={wallet} connect={connect} />}
+        {tab === "swap" && <SwapView chain={chain} pools={pools} selectedPool={selectedPool} setSelectedPool={setSelectedPool} wallet={wallet} networkOk={networkOk} connect={connect} />}
         {tab === "pools" && <PoolsView chain={chain} pools={pools} loading={poolLoading} error={chainError} onSelect={(id) => { setSelectedPool(id); setTab("swap"); }} refresh={() => setRefresh((n) => n + 1)} />}
-        {tab === "liquidity" && <LiquidityView chain={chain} pools={pools} selectedPool={selectedPool} setSelectedPool={setSelectedPool} wallet={wallet} connect={connect} />}
-        {tab === "create" && <CreatePoolView chain={chain} wallet={wallet} connect={connect} onCreated={(id) => { setSelectedPool(id); setRefresh((n) => n + 1); setTab("pools"); }} />}
-        {tab === "issuer" && <IssuerView chain={chain} pools={pools} wallet={wallet} connect={connect} />}
+        {tab === "liquidity" && <LiquidityView chain={chain} pools={pools} selectedPool={selectedPool} setSelectedPool={setSelectedPool} wallet={wallet} networkOk={networkOk} connect={connect} />}
+        {tab === "create" && <CreatePoolView chain={chain} wallet={wallet} networkOk={networkOk} connect={connect} onCreated={(id) => { setSelectedPool(id); setRefresh((n) => n + 1); setTab("pools"); }} />}
+        {tab === "issuer" && <IssuerView chain={chain} pools={pools} wallet={wallet} networkOk={networkOk} connect={connect} />}
       </main>
     </div>
   );
 }
 
-function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect }: { chain: Chain; pools: PoolView[]; selectedPool: string; setSelectedPool: (id: string) => void; wallet: string; connect: () => void }) {
+function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, networkOk, connect }: { chain: Chain; pools: PoolView[]; selectedPool: string; setSelectedPool: (id: string) => void; wallet: string; networkOk: boolean; connect: () => void }) {
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [direction, setDirection] = useState(0);
   const [amount, setAmount] = useState("");
@@ -229,11 +243,7 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
       const check = await diagnoseSwap(chain.reader, pool.id, { sender: wallet, recipient: wallet, tokenIn: inAsset.id });
       setDiagnosis(check);
       if (!check.ok) throw new Error("Authorization changed. Review the pre-flight details before signing.");
-      const signer = xdrSigner(wallet, chain.config.network.passphrase, async (xdr) => {
-        const response = await signTransaction(xdr, { networkPassphrase: chain.config.network.passphrase, address: wallet });
-        if (response.error) throw new Error(response.error.message);
-        return response.signedTxXdr;
-      });
+      const signer = walletSigner(wallet, chain.config.network.passphrase);
       const invoker = Invoker.forNetwork(chain.config.network, signer, { pool: pool.id, hook: pool.config.hook, lpToken: pool.config.lpToken });
       const res = await new PoolClient(pool.id, chain.reader, invoker).swap({ tokenIn: inAsset.id, amountIn, recipient: wallet, slippageBps: 50 });
       setResult(res);
@@ -280,7 +290,7 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
           {error && <div className="inline-alert error">{error}</div>}
           {result && <div className="success-card"><strong>Swap submitted</strong><a href={explorerUrl(chain.config, "tx", result.hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}
 
-          <button className="primary-button" disabled={busy || (Boolean(wallet) && (!diagnosis?.ok || !quote)) || !amount} onClick={execute}>
+          <button className="primary-button" disabled={busy || (Boolean(wallet) && !networkOk) || (Boolean(wallet) && (!diagnosis?.ok || !quote)) || !amount} onClick={execute}>
             {busy ? "Confirm in wallet" : !wallet ? "Connect wallet to swap" : diagnosis && !diagnosis.ok ? "Trade not available" : "Review swap"}
           </button>
         </div>
@@ -340,7 +350,7 @@ function PoolsView({ chain, pools, loading, error, onSelect, refresh }: { chain:
   );
 }
 
-function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, connect }: { chain: Chain; pools: PoolView[]; selectedPool: string; setSelectedPool: (id: string) => void; wallet: string; connect: () => void }) {
+function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, networkOk, connect }: { chain: Chain; pools: PoolView[]; selectedPool: string; setSelectedPool: (id: string) => void; wallet: string; networkOk: boolean; connect: () => void }) {
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [amountA, setAmountA] = useState("");
@@ -379,12 +389,6 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
 
   if (!pool) return <EmptyState title="No pool selected" text="Create or discover a pool before managing liquidity." />;
 
-  const signerCallback = (walletId: string) => xdrSigner(walletId, chain.config.network.passphrase, async (xdr) => {
-    const response = await signTransaction(xdr, { networkPassphrase: chain.config.network.passphrase, address: walletId });
-    if (response.error) throw new Error(response.error.message);
-    return response.signedTxXdr;
-  });
-
   const execute = async () => {
     if (!wallet) return connect();
     setBusy(true); setError(""); setResult("");
@@ -394,7 +398,7 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
         : await diagnoseRemoveLiquidity(chain.reader, pool.id, { owner: wallet, recipient: wallet });
       setDiagnosis(check);
       if (!check.ok) throw new Error("Authorization changed. Review the pre-flight details before signing.");
-      const invoker = Invoker.forNetwork(chain.config.network, signerCallback(wallet), { pool: pool.id, hook: pool.config.hook, lpToken: pool.config.lpToken });
+      const invoker = Invoker.forNetwork(chain.config.network, walletSigner(wallet, chain.config.network.passphrase), { pool: pool.id, hook: pool.config.hook, lpToken: pool.config.lpToken });
       const client = new PoolClient(pool.id, chain.reader, invoker);
       const res = mode === "add"
         ? await client.addLiquidity({ amountA: parseUnits(amountA), amountB: parseUnits(amountB), lpRecipient: wallet, slippageBps: 50 })
@@ -418,7 +422,7 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
           {mode === "remove" && removeQuote && <div className="quote-grid"><span>{pool.assets[0].symbol}<strong>{units(removeQuote.amountA, pool.assets[0].decimals)}</strong></span><span>{pool.assets[1].symbol}<strong>{units(removeQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
           {error && <div className="inline-alert error">{error}</div>}
           {result && <div className="success-card"><strong>Liquidity update submitted</strong><a href={explorerUrl(chain.config, "tx", result)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}
-          <button className="primary-button" disabled={busy || (Boolean(wallet) && (!diagnosis?.ok || !quote))} onClick={execute}>{busy ? "Confirm in wallet" : !wallet ? "Connect wallet" : diagnosis && !diagnosis.ok ? "Liquidity not available" : mode === "add" ? "Add liquidity" : "Remove liquidity"}</button>
+          <button className="primary-button" disabled={busy || (Boolean(wallet) && !networkOk) || (Boolean(wallet) && (!diagnosis?.ok || !quote))} onClick={execute}>{busy ? "Confirm in wallet" : !wallet ? "Connect wallet" : diagnosis && !diagnosis.ok ? "Liquidity not available" : mode === "add" ? "Add liquidity" : "Remove liquidity"}</button>
         </div>
       </div>
       <aside className="preflight-column"><div className="pool-summary"><p className="eyebrow">YOUR POSITION</p><div className="position-value"><strong>{units(balance)}</strong><span>LP shares</span></div><div className="summary-row"><span>Pool share</span><strong>Live balance</strong></div></div><DiagnosisCard diagnosis={diagnosis} wallet={wallet} /></aside>
@@ -426,7 +430,7 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
   );
 }
 
-function CreatePoolView({ chain, wallet, connect, onCreated }: { chain: Chain; wallet: string; connect: () => void; onCreated: (id: string) => void }) {
+function CreatePoolView({ chain, wallet, networkOk, connect, onCreated }: { chain: Chain; wallet: string; networkOk: boolean; connect: () => void; onCreated: (id: string) => void }) {
   const [tokenA, setTokenA] = useState("");
   const [tokenB, setTokenB] = useState("");
   const [fee, setFee] = useState("30");
@@ -439,11 +443,7 @@ function CreatePoolView({ chain, wallet, connect, onCreated }: { chain: Chain; w
     if (!chain.config.factoryId || !chain.config.hookId) { setError("Set VITE_FACTORY_ID and VITE_HOOK_ID for this deployment."); return; }
     setBusy(true); setError("");
     try {
-      const signer = xdrSigner(wallet, chain.config.network.passphrase, async (xdr) => {
-        const response = await signTransaction(xdr, { networkPassphrase: chain.config.network.passphrase, address: wallet });
-        if (response.error) throw new Error(response.error.message);
-        return response.signedTxXdr;
-      });
+      const signer = walletSigner(wallet, chain.config.network.passphrase);
       const invoker = Invoker.forNetwork(chain.config.network, signer, { factory: chain.config.factoryId, hook: chain.config.hookId });
       const factory = new FactoryClient(chain.config.factoryId, chain.reader, invoker);
       const result = await factory.createPool({ tokenA, tokenB, hook: chain.config.hookId, feeBps: Number(fee) });
@@ -453,10 +453,10 @@ function CreatePoolView({ chain, wallet, connect, onCreated }: { chain: Chain; w
     finally { setBusy(false); }
   };
 
-  return <section className="form-layout"><div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">FACTORY</p><h2>New pool parameters</h2></div></div><label className="field"><span>Asset A contract</span><input value={tokenA} onChange={(e) => setTokenA(e.target.value)} placeholder="C..." /></label><label className="field"><span>Asset B contract</span><input value={tokenB} onChange={(e) => setTokenB(e.target.value)} placeholder="C..." /></label><label className="field"><span>Pool fee, basis points</span><input type="number" min="0" max="1000" value={fee} onChange={(e) => setFee(e.target.value)} /></label>{error && <div className="inline-alert error">{error}</div>}{hash && <div className="success-card"><strong>Pool created</strong><a href={explorerUrl(chain.config, "tx", hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}<button className="primary-button" disabled={busy || !tokenA || !tokenB} onClick={create}>{busy ? "Confirm in wallet" : wallet ? "Create pool" : "Connect wallet"}</button></div><aside className="preflight-column"><div className="preflight-card"><p className="eyebrow">HOOK</p><h3>Authorized trading</h3><p>{chain.config.hookId ? short(chain.config.hookId) : "Configure VITE_HOOK_ID"}</p><p>A regulated pool must be authorized by the issuer before it can hold assets.</p></div></aside></section>;
+  return <section className="form-layout"><div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">FACTORY</p><h2>New pool parameters</h2></div></div><label className="field"><span>Asset A contract</span><input value={tokenA} onChange={(e) => setTokenA(e.target.value)} placeholder="C..." /></label><label className="field"><span>Asset B contract</span><input value={tokenB} onChange={(e) => setTokenB(e.target.value)} placeholder="C..." /></label><label className="field"><span>Pool fee, basis points</span><input type="number" min="0" max="1000" value={fee} onChange={(e) => setFee(e.target.value)} /></label>{error && <div className="inline-alert error">{error}</div>}{hash && <div className="success-card"><strong>Pool created</strong><a href={explorerUrl(chain.config, "tx", hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}<button className="primary-button" disabled={busy || (Boolean(wallet) && !networkOk) || !tokenA || !tokenB} onClick={create}>{busy ? "Confirm in wallet" : wallet ? "Create pool" : "Connect wallet"}</button></div><aside className="preflight-column"><div className="preflight-card"><p className="eyebrow">HOOK</p><h3>Authorized trading</h3><p>{chain.config.hookId ? short(chain.config.hookId) : "Configure VITE_HOOK_ID"}</p><p>A regulated pool must be authorized by the issuer before it can hold assets.</p></div></aside></section>;
 }
 
-function IssuerView({ chain, pools, wallet, connect }: { chain: Chain; pools: PoolView[]; wallet: string; connect: () => void }) {
+function IssuerView({ chain, pools, wallet, networkOk, connect }: { chain: Chain; pools: PoolView[]; wallet: string; networkOk: boolean; connect: () => void }) {
   const [asset, setAsset] = useState("");
   const [address, setAddress] = useState("");
   const [authorized, setAuthorized] = useState(true);
@@ -468,11 +468,7 @@ function IssuerView({ chain, pools, wallet, connect }: { chain: Chain; pools: Po
     if (!wallet) return connect();
     setBusy(true); setError(""); setHash("");
     try {
-      const signer = xdrSigner(wallet, chain.config.network.passphrase, async (xdr) => {
-        const response = await signTransaction(xdr, { networkPassphrase: chain.config.network.passphrase, address: wallet });
-        if (response.error) throw new Error(response.error.message);
-        return response.signedTxXdr;
-      });
+      const signer = walletSigner(wallet, chain.config.network.passphrase);
       const invoker = Invoker.forNetwork(chain.config.network, signer);
       const result = await setAuthorization(invoker, asset, address, authorized);
       setHash(result.hash);
@@ -480,7 +476,7 @@ function IssuerView({ chain, pools, wallet, connect }: { chain: Chain; pools: Po
     finally { setBusy(false); }
   };
 
-  return <section className="form-layout"><div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">AUTHORIZED ISSUER</p><h2>Update authorization</h2></div></div><label className="field"><span>Asset contract</span><input value={asset} onChange={(e) => setAsset(e.target.value)} placeholder="C..." /></label><label className="field"><span>Wallet or pool address</span><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="G... or C..." /></label><div className="segment-control issuer-mode"><button className={authorized ? "active" : ""} onClick={() => setAuthorized(true)}>Authorize</button><button className={!authorized ? "active" : ""} onClick={() => setAuthorized(false)}>Revoke</button></div>{error && <div className="inline-alert error">{error}</div>}{hash && <div className="success-card"><strong>Authorization submitted</strong><a href={explorerUrl(chain.config, "tx", hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}<button className="primary-button" disabled={busy || !asset || !address} onClick={execute}>{busy ? "Confirm in wallet" : wallet ? (authorized ? "Authorize address" : "Revoke address") : "Connect issuer wallet"}</button></div><aside className="preflight-column"><div className="pool-summary"><p className="eyebrow">DISCOVERED POOLS</p>{pools.map((pool) => <button className="pool-address-row" key={pool.id} onClick={() => setAddress(pool.id)}><span>{pool.assets[0].symbol}/{pool.assets[1].symbol}</span><strong>{short(pool.id)}</strong></button>)}{pools.length === 0 && <p>No pools loaded from the factory.</p>}</div></aside></section>;
+  return <section className="form-layout"><div className="panel form-panel"><div className="panel-heading"><div><p className="eyebrow">AUTHORIZED ISSUER</p><h2>Update authorization</h2></div></div><label className="field"><span>Asset contract</span><input value={asset} onChange={(e) => setAsset(e.target.value)} placeholder="C..." /></label><label className="field"><span>Wallet or pool address</span><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="G... or C..." /></label><div className="segment-control issuer-mode"><button className={authorized ? "active" : ""} onClick={() => setAuthorized(true)}>Authorize</button><button className={!authorized ? "active" : ""} onClick={() => setAuthorized(false)}>Revoke</button></div>{error && <div className="inline-alert error">{error}</div>}{hash && <div className="success-card"><strong>Authorization submitted</strong><a href={explorerUrl(chain.config, "tx", hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}<button className="primary-button" disabled={busy || (Boolean(wallet) && !networkOk) || !asset || !address} onClick={execute}>{busy ? "Confirm in wallet" : wallet ? (authorized ? "Authorize address" : "Revoke address") : "Connect issuer wallet"}</button></div><aside className="preflight-column"><div className="pool-summary"><p className="eyebrow">DISCOVERED POOLS</p>{pools.map((pool) => <button className="pool-address-row" key={pool.id} onClick={() => setAddress(pool.id)}><span>{pool.assets[0].symbol}/{pool.assets[1].symbol}</span><strong>{short(pool.id)}</strong></button>)}{pools.length === 0 && <p>No pools loaded from the factory.</p>}</div></aside></section>;
 }
 
 function EmptyState({ title, text }: { title: string; text: string }) {
