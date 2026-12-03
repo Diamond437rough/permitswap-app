@@ -352,7 +352,11 @@ export function LiquidityView({
           wallet={wallet}
           refresh={positionVersion}
         />
-        <DiagnosisCard diagnosis={diagnosis} wallet={wallet} />
+        <DiagnosisCard
+          diagnosis={diagnosis}
+          wallet={wallet}
+          failed={Boolean(error)}
+        />
       </aside>
     </section>
   );

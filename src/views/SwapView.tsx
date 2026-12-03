@@ -1,33 +1,28 @@
 import { useEffect, useState } from "react";
 import {
-  FactoryClient,
   Invoker,
   PoolClient,
-  diagnoseAddLiquidity,
-  diagnoseRemoveLiquidity,
+  Router,
   diagnoseSwap,
-  lpBalance,
-  quoteAddLiquidity,
-  quoteRemoveLiquidity,
   quoteSwap,
-  setAuthorization,
   type Diagnosis,
-  type RemoveLiquidityQuote,
   type SwapQuote,
 } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { ArrowIcon, ShieldIcon } from "../components/Icons";
-import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
+import { ArrowIcon } from "../components/Icons";
+import { EmptyState } from "../components/States";
+import { SwapDetails } from "../components/SwapDetails";
+import { UNIT, short, units, parseUnits } from "../lib/amounts";
+import type { PoolView } from "../lib/pools";
 import {
   SLIPPAGE_BPS,
   minimumReceived,
   slippagePercent,
   transactionMessage,
 } from "../lib/trading";
+import { useRoute } from "../lib/useRoute";
 import { walletSigner } from "../lib/wallet";
-import type { PoolView } from "../lib/pools";
-import { DiagnosisCard, EmptyState } from "../components/States";
 
 export function SwapView({
   chain,
@@ -50,16 +45,26 @@ export function SwapView({
 }) {
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [direction, setDirection] = useState(0);
+  const [automatic, setAutomatic] = useState(false);
   const [amount, setAmount] = useState("");
   const [quote, setQuote] = useState<SwapQuote | null>(null);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{
-    hash: string;
+    hashes: string[];
     amountOut: bigint;
     quoted: bigint;
   } | null>(null);
   const [error, setError] = useState("");
+  const routeState = useRoute(
+    chain,
+    pools,
+    pool?.assets[direction]?.id ?? "",
+    pool?.assets[direction === 0 ? 1 : 0]?.id ?? "",
+    amount,
+    wallet,
+    automatic,
+  );
 
   useEffect(() => {
     setQuote(null);
@@ -73,30 +78,26 @@ export function SwapView({
     let active = true;
     setQuote(null);
     setDiagnosis(null);
+    if (automatic) {
+      setError("");
+      return;
+    }
     const run = async () => {
       setError("");
       try {
-        const parsed = amount ? parseUnits(amount) : 0n;
-        if (parsed > 0n) {
-          const tokenIn = pool.assets[direction]!.id;
-          const next = await quoteSwap(chain.reader, pool.id, tokenIn, parsed);
-          if (active) setQuote(next);
-          if (wallet) {
-            const check = await diagnoseSwap(chain.reader, pool.id, {
-              sender: wallet,
-              recipient: wallet,
-              tokenIn,
-            });
-            if (active) setDiagnosis(check);
-          }
-        } else if (wallet) {
-          const tokenIn = pool.assets[direction]!.id;
+        const tokenIn = pool.assets[direction]!.id;
+        if (wallet) {
           const check = await diagnoseSwap(chain.reader, pool.id, {
             sender: wallet,
             recipient: wallet,
             tokenIn,
           });
           if (active) setDiagnosis(check);
+        }
+        const parsed = amount ? parseUnits(amount) : 0n;
+        if (parsed > 0n) {
+          const next = await quoteSwap(chain.reader, pool.id, tokenIn, parsed);
+          if (active) setQuote(next);
         }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : String(e));
@@ -107,7 +108,7 @@ export function SwapView({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [amount, pool, direction, wallet, chain.reader]);
+  }, [amount, pool, direction, wallet, chain.reader, automatic]);
 
   if (!pool)
     return (
@@ -119,6 +120,8 @@ export function SwapView({
 
   const inAsset = pool.assets[direction]!;
   const outAsset = pool.assets[direction === 0 ? 1 : 0]!;
+  const route = routeState.route;
+  const displayQuote = automatic ? route : quote;
 
   const execute = async () => {
     if (!wallet) return connect();
@@ -126,35 +129,74 @@ export function SwapView({
     setError("");
     setResult(null);
     try {
-      if (!quote) throw new Error("Wait for a current quote.");
+      if (!displayQuote) throw new Error("Wait for a current quote.");
       const amountIn = parseUnits(amount);
-      const check = await diagnoseSwap(chain.reader, pool.id, {
-        sender: wallet,
-        recipient: wallet,
-        tokenIn: inAsset.id,
-      });
-      setDiagnosis(check);
-      if (!check.ok)
-        throw new Error(
-          "Authorization changed. Review the pre-flight details before signing.",
-        );
       const signer = walletSigner(wallet, chain.config.network.passphrase);
       const invoker = Invoker.forNetwork(chain.config.network, signer, {
         pool: pool.id,
         hook: pool.config.hook,
         lpToken: pool.config.lpToken,
       });
-      const res = await new PoolClient(pool.id, chain.reader, invoker).swap({
-        tokenIn: inAsset.id,
-        amountIn,
-        recipient: wallet,
-        minOut: minimumReceived(quote.amountOut),
-        slippageBps: SLIPPAGE_BPS,
-      });
-      setResult({ ...res, quoted: quote.amountOut });
+      if (automatic && route) {
+        for (const hop of route.hops) {
+          const check = await diagnoseSwap(chain.reader, hop.pool, {
+            sender: wallet,
+            recipient: wallet,
+            tokenIn: hop.tokenIn,
+          });
+          if (!check.ok)
+            throw new Error(
+              check.problems.map((problem) => problem.message).join(" "),
+            );
+        }
+        const router = new Router(
+          chain.reader,
+          pools.map((item) => item.id),
+        );
+        const result = await router.swap(invoker, route, {
+          slippageBps: SLIPPAGE_BPS,
+          recipient: wallet,
+        });
+        setResult({
+          hashes: result.hashes,
+          amountOut: result.amountOut,
+          quoted: route.amountOut,
+        });
+      } else {
+        const check = await diagnoseSwap(chain.reader, pool.id, {
+          sender: wallet,
+          recipient: wallet,
+          tokenIn: inAsset.id,
+        });
+        setDiagnosis(check);
+        if (!check.ok)
+          throw new Error(
+            "Authorization changed. Review the pre-flight details before signing.",
+          );
+        const result = await new PoolClient(
+          pool.id,
+          chain.reader,
+          invoker,
+        ).swap({
+          tokenIn: inAsset.id,
+          amountIn,
+          recipient: wallet,
+          minOut: minimumReceived(displayQuote.amountOut),
+        });
+        setResult({
+          hashes: [result.hash],
+          amountOut: result.amountOut,
+          quoted: displayQuote.amountOut,
+        });
+      }
       refresh();
     } catch (e) {
-      setError(transactionMessage(e));
+      const message = transactionMessage(e);
+      setError(
+        automatic && route?.hops.length === 2
+          ? `${message} If the first transaction completed, check your wallet for the middle asset.`
+          : message,
+      );
     } finally {
       setBusy(false);
     }
@@ -182,13 +224,68 @@ export function SwapView({
             </select>
           </div>
 
+          <div className="segment-control" aria-label="Routing preference">
+            <button
+              className={!automatic ? "active" : ""}
+              onClick={() => {
+                setAutomatic(false);
+                setResult(null);
+              }}
+            >
+              Selected pool
+            </button>
+            <button
+              className={automatic ? "active" : ""}
+              onClick={() => {
+                setAutomatic(true);
+                setResult(null);
+              }}
+            >
+              Best route
+            </button>
+          </div>
+          {automatic && route && (
+            <div className="quote-note">
+              Route:{" "}
+              {route.hops.map((hop, index) => (
+                <span key={hop.pool}>
+                  {index > 0 ? " → " : ""}
+                  <a
+                    href={explorerUrl(chain.config, "contract", hop.pool)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {short(hop.pool)}
+                  </a>
+                </span>
+              ))}
+            </div>
+          )}
+          {automatic && route?.hops.length === 2 && (
+            <div className="preflight-card blocked">
+              <h3>Two transactions</h3>
+              <p>
+                This route is not atomic. If the second transaction fails, you
+                will hold the middle asset.
+              </p>
+            </div>
+          )}
+          {automatic && routeState.loading && (
+            <p>Finding an eligible route...</p>
+          )}
+          {automatic && routeState.error && (
+            <div className="inline-alert error">{routeState.error}</div>
+          )}
           <label className="amount-box">
             <span className="amount-label">You pay</span>
             <div className="amount-row">
               <input
                 inputMode="decimal"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setResult(null);
+                }}
                 placeholder="0.00"
                 aria-label="Amount to pay"
               />
@@ -211,7 +308,9 @@ export function SwapView({
             <span className="amount-label">You receive</span>
             <div className="amount-row">
               <strong>
-                {quote ? units(quote.amountOut, outAsset.decimals) : "0.00"}
+                {displayQuote
+                  ? units(displayQuote.amountOut, outAsset.decimals)
+                  : "0.00"}
               </strong>
               <span className="asset-chip">
                 <span className="asset-dot">{outAsset.symbol.slice(0, 1)}</span>
@@ -220,14 +319,15 @@ export function SwapView({
             </div>
           </div>
 
-          {quote && (
+          {displayQuote && (
             <div className="quote-grid">
               <span>
                 Rate
                 <strong>
                   1 {inAsset.symbol} ={" "}
                   {units(
-                    (quote.amountOut * UNIT) / (quote.amountIn || 1n),
+                    (displayQuote.amountOut * UNIT) /
+                      (displayQuote.amountIn || 1n),
                     outAsset.decimals,
                     6,
                   )}{" "}
@@ -235,21 +335,32 @@ export function SwapView({
                 </strong>
               </span>
               <span>
-                Fee<strong>{quote.feeBps / 100}%</strong>
+                Fee
+                <strong>
+                  {automatic && route
+                    ? route.hops
+                        .map((hop) => `${hop.feeBps / 100}%`)
+                        .join(" + ")
+                    : `${quote!.feeBps / 100}%`}
+                </strong>
               </span>
               <span>
-                Price impact<strong>{units(quote.priceImpactBps, 2)}%</strong>
+                Price impact
+                <strong>{units(displayQuote.priceImpactBps, 2)}%</strong>
               </span>
               <span>
                 Minimum received
                 <strong>
-                  {units(minimumReceived(quote.amountOut), outAsset.decimals)}
+                  {units(
+                    minimumReceived(displayQuote.amountOut),
+                    outAsset.decimals,
+                  )}
                 </strong>
               </span>
             </div>
           )}
 
-          {quote && (
+          {displayQuote && (
             <p className="quote-note">
               Estimate based on the pool fee. The hook may change the fee; your
               {slippagePercent}% slippage minimum protects the trade.
@@ -273,13 +384,18 @@ export function SwapView({
                 {outAsset.symbol} (quoted{" "}
                 {units(result.quoted, outAsset.decimals, 7)})
               </strong>
-              <a
-                href={explorerUrl(chain.config, "tx", result.hash)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View transaction <ArrowIcon size={14} />
-              </a>
+              <span>
+                {result.hashes.map((hash, index) => (
+                  <a
+                    key={hash}
+                    href={explorerUrl(chain.config, "tx", hash)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Transaction {index + 1} <ArrowIcon size={14} />
+                  </a>
+                ))}
+              </span>
             </div>
           )}
 
@@ -288,7 +404,8 @@ export function SwapView({
             disabled={
               busy ||
               (Boolean(wallet) && !networkOk) ||
-              (Boolean(wallet) && (!diagnosis?.ok || !quote)) ||
+              (Boolean(wallet) &&
+                (automatic ? !route : !diagnosis?.ok || !quote)) ||
               !amount
             }
             onClick={execute}
@@ -297,81 +414,24 @@ export function SwapView({
               ? "Confirm in wallet"
               : !wallet
                 ? "Connect wallet to swap"
-                : diagnosis && !diagnosis.ok
+                : !automatic && diagnosis && !diagnosis.ok
                   ? "Trade not available"
-                  : "Review swap"}
+                  : "Swap assets"}
           </button>
         </div>
       </div>
 
-      <aside className="preflight-column">
-        <div className="pool-summary">
-          <p className="eyebrow">POOL STATUS</p>
-          <div
-            className={
-              pool.cleared === true
-                ? "status-card clear"
-                : "status-card waiting"
-            }
-          >
-            <span className="status-icon">
-              <ShieldIcon />
-            </span>
-            <div>
-              <strong>
-                {pool.cleared === true
-                  ? "Issuer cleared"
-                  : pool.cleared === false
-                    ? "Waiting for issuer"
-                    : "Status unavailable"}
-              </strong>
-              <p>
-                {pool.cleared === true
-                  ? "Both assets may be held by this pool."
-                  : pool.cleared === false
-                    ? "The pool cannot hold the regulated asset yet."
-                    : "Could not read issuer clearance. Refresh to try again."}
-              </p>
-            </div>
-          </div>
-          <div className="summary-row">
-            <span>{inAsset.symbol} reserve</span>
-            <strong>
-              {units(
-                pool.assets[0].id === inAsset.id
-                  ? pool.reserveA
-                  : pool.reserveB,
-                inAsset.decimals,
-              )}
-            </strong>
-          </div>
-          <div className="summary-row">
-            <span>{outAsset.symbol} reserve</span>
-            <strong>
-              {units(
-                pool.assets[0].id === outAsset.id
-                  ? pool.reserveA
-                  : pool.reserveB,
-                outAsset.decimals,
-              )}
-            </strong>
-          </div>
-          <div className="summary-row">
-            <span>Pool fee</span>
-            <strong>{pool.config.feeBps / 100}%</strong>
-          </div>
-          <a
-            className="contract-link"
-            href={explorerUrl(chain.config, "contract", pool.id)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            View pool contract <ArrowIcon size={14} />
-          </a>
-        </div>
-
-        <DiagnosisCard diagnosis={diagnosis} wallet={wallet} />
-      </aside>
+      <SwapDetails
+        chain={chain}
+        pool={pool}
+        inAsset={inAsset}
+        outAsset={outAsset}
+        diagnosis={diagnosis}
+        wallet={wallet}
+        automatic={automatic}
+        route={route}
+        failed={Boolean(error)}
+      />
     </section>
   );
 }

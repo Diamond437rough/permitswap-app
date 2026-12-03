@@ -4,7 +4,9 @@ import { ShieldIcon } from "./Icons";
 export function DiagnosisCard({
   diagnosis,
   wallet,
+  failed = false,
 }: {
+  failed?: boolean;
   diagnosis: Diagnosis | null;
   wallet: string;
 }) {
@@ -14,6 +16,14 @@ export function DiagnosisCard({
         <p className="eyebrow">PRE-FLIGHT</p>
         <h3>Wallet not connected</h3>
         <p>Connect a wallet to check issuer authorization before signing.</p>
+      </div>
+    );
+  if (!diagnosis && failed)
+    return (
+      <div className="preflight-card blocked">
+        <p className="eyebrow">PRE-FLIGHT</p>
+        <h3>Authorization unavailable</h3>
+        <p>Check the connection and try again before signing.</p>
       </div>
     );
   if (!diagnosis)
