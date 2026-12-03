@@ -4,7 +4,7 @@ Permitswap presents regulated liquidity as infrastructure, not as a generic toke
 
 ## Structure
 
-A fixed navigation rail separates trading, liquidity, pool discovery, pool creation and issuer actions. The exchange keeps the quote and wallet state in one panel, with pool status and pre-flight results beside it. On smaller screens the rail becomes a bottom navigation bar.
+A dark navigation rail separates trading, liquidity, pool discovery, pool creation and issuer actions. A short introduction keeps the issuer permission model visible across the app. The exchange keeps the quote and wallet state in one panel, with pool status and pre-flight results beside it. On smaller screens the rail becomes a bottom navigation bar.
 
 ## Language and hierarchy
 
@@ -16,4 +16,4 @@ Chain reads use the SDK Reader. Quotes come from SDK integer math. Swaps and liq
 
 ## Visual system
 
-The palette is off-white, charcoal and muted green with amber reserved for waiting or refusal states. Rounded panels are deliberately shallow, with thin borders and low shadows, to keep the interface credible alongside financial and compliance tools. Motion is limited to state changes and wallet feedback.
+The palette pairs a deep green navigation rail with pale green surfaces and amber waiting or refusal states. Rounded panels are deliberately shallow, with thin borders and low shadows, to keep the interface credible alongside financial and compliance tools. Motion is limited to state changes and wallet feedback.
