@@ -18,7 +18,11 @@ import { Position } from "../components/Position";
 import { DiagnosisCard, EmptyState } from "../components/States";
 import { units, exactUnits, parseUnits } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
-import { SLIPPAGE_BPS, transactionMessage } from "../lib/trading";
+import {
+  SLIPPAGE_BPS,
+  minimumReceived,
+  transactionMessage,
+} from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 
 export function LiquidityView({
@@ -50,7 +54,10 @@ export function LiquidityView({
   const [balance, setBalance] = useState<bigint>(0n);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<string>("");
+  const [result, setResult] = useState<{
+    hash: string;
+    details: string;
+  } | null>(null);
   const [positionVersion, setPositionVersion] = useState(0);
 
   useEffect(() => {
@@ -121,7 +128,7 @@ export function LiquidityView({
     if (!wallet) return connect();
     setBusy(true);
     setError("");
-    setResult("");
+    setResult(null);
     try {
       const check =
         mode === "add"
@@ -157,7 +164,11 @@ export function LiquidityView({
               recipient: wallet,
               slippageBps: SLIPPAGE_BPS,
             });
-      setResult(res.hash);
+      const details =
+        "shares" in res
+          ? `Received ${units(res.shares, 7, 7)} LP shares.`
+          : `Received ${units(res.amountA, pool.assets[0].decimals, 7)} ${pool.assets[0].symbol} and ${units(res.amountB, pool.assets[1].decimals, 7)} ${pool.assets[1].symbol}.`;
+      setResult({ hash: res.hash, details });
       setPositionVersion((n) => n + 1);
       refresh();
     } catch (e) {
@@ -288,7 +299,33 @@ export function LiquidityView({
                   {units(removeQuote.amountB, pool.assets[1].decimals)}
                 </strong>
               </span>
+              <span>
+                Minimum {pool.assets[0].symbol}
+                <strong>
+                  {units(
+                    minimumReceived(removeQuote.amountA),
+                    pool.assets[0].decimals,
+                    7,
+                  )}
+                </strong>
+              </span>
+              <span>
+                Minimum {pool.assets[1].symbol}
+                <strong>
+                  {units(
+                    minimumReceived(removeQuote.amountB),
+                    pool.assets[1].decimals,
+                    7,
+                  )}
+                </strong>
+              </span>
             </div>
+          )}
+          {mode === "remove" && removeQuote && (
+            <p className="quote-note">
+              Minimums use the {SLIPPAGE_BPS / 100}% slippage setting and are
+              refreshed from a new quote before signing.
+            </p>
           )}
           {error && (
             <div
@@ -303,9 +340,9 @@ export function LiquidityView({
           )}
           {result && (
             <div className="success-card">
-              <strong>Liquidity update submitted</strong>
+              <strong>{result.details}</strong>
               <a
-                href={explorerUrl(chain.config, "tx", result)}
+                href={explorerUrl(chain.config, "tx", result.hash)}
                 target="_blank"
                 rel="noreferrer"
               >

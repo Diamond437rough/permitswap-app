@@ -4,6 +4,7 @@ import {
   SLIPPAGE_BPS,
   slippagePercent,
   transactionMessage,
+  validPoolFee,
 } from "../src/lib/trading";
 
 describe("trade protection", () => {
@@ -11,6 +12,12 @@ describe("trade protection", () => {
     expect(SLIPPAGE_BPS).toBe(50);
     expect(slippagePercent).toBe(0.5);
     expect(minimumReceived(10_000n)).toBe(9_950n);
+  });
+  it("accepts only fee basis points within the contract limit", () => {
+    for (const value of ["0", "30", "1000"])
+      expect(validPoolFee(value)).toBe(true);
+    for (const value of ["", "-1", "1001", "3.5", "no"])
+      expect(validPoolFee(value)).toBe(false);
   });
   it("describes wallet rejections neutrally", () => {
     expect(transactionMessage(new Error("User declined"))).toBe(

@@ -283,7 +283,6 @@ function AppContent({ chain }: { chain: Chain }) {
             onCreated={(id) => {
               setSelectedPool(id);
               setRefresh((n) => n + 1);
-              setTab("pools");
             }}
           />
         )}

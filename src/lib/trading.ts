@@ -13,3 +13,10 @@ export function transactionMessage(error: unknown): string {
     return "The contract refused this transaction.";
   return message;
 }
+
+export function validPoolFee(value: string): boolean {
+  const fee = Number(value);
+  return (
+    value.trim() !== "" && Number.isInteger(fee) && fee >= 0 && fee <= 1000
+  );
+}

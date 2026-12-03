@@ -4,7 +4,7 @@ import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
 import { short } from "../lib/amounts";
-import { transactionMessage } from "../lib/trading";
+import { transactionMessage, validPoolFee } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 
 export function CreatePoolView({
@@ -33,6 +33,11 @@ export function CreatePoolView({
       setError("Set VITE_FACTORY_ID and VITE_HOOK_ID for this deployment.");
       return;
     }
+    const parsedFee = Number(fee);
+    if (!validPoolFee(fee)) {
+      setError("Enter a fee between 0 and 1,000 basis points (10%).");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -50,7 +55,7 @@ export function CreatePoolView({
         tokenA,
         tokenB,
         hook: chain.config.hookId,
-        feeBps: Number(fee),
+        feeBps: parsedFee,
       });
       setHash(result.hash);
       onCreated(result.pool);
@@ -87,7 +92,7 @@ export function CreatePoolView({
           />
         </label>
         <label className="field">
-          <span>Pool fee, basis points</span>
+          <span>Pool fee, basis points (maximum 1,000)</span>
           <input
             type="number"
             min="0"

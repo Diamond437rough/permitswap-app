@@ -28,26 +28,33 @@ describe("loadConfig", () => {
   });
 
   it("rejects values that are not contract ids", () => {
-    expect(() => loadConfig({ VITE_FACTORY_ID: Keypair.random().publicKey() })).toThrow(ConfigError);
+    expect(() =>
+      loadConfig({ VITE_FACTORY_ID: Keypair.random().publicKey() }),
+    ).toThrow(ConfigError);
     expect(() => loadConfig({ VITE_HOOK_ID: "nope" })).toThrow("VITE_HOOK_ID");
   });
 
-  it("makes mainnet bring its own rpc", () => {
-    expect(() => loadConfig({ VITE_NETWORK: "mainnet" })).toThrow("VITE_RPC_URL");
-    const c = loadConfig({ VITE_NETWORK: "mainnet", VITE_RPC_URL: "https://rpc.example" });
-    expect(c.network.name).toBe("mainnet");
-    expect(c.explorerBase).toContain("/public");
-  });
-
-  it("refuses an unknown network", () => {
-    expect(() => loadConfig({ VITE_NETWORK: "futurenet" })).toThrow("testnet or mainnet");
+  it("rejects networks outside the testnet scope", () => {
+    expect(() =>
+      loadConfig({
+        VITE_NETWORK: "mainnet",
+        VITE_RPC_URL: "https://rpc.example",
+      }),
+    ).toThrow("VITE_NETWORK must be testnet");
+    expect(() => loadConfig({ VITE_NETWORK: "futurenet" })).toThrow(
+      "VITE_NETWORK must be testnet",
+    );
   });
 });
 
 describe("explorerUrl", () => {
   it("builds links for the configured network", () => {
     const c = loadConfig({});
-    expect(explorerUrl(c, "tx", "abc")).toBe("https://stellar.expert/explorer/testnet/tx/abc");
-    expect(explorerUrl(c, "contract", "C1")).toBe("https://stellar.expert/explorer/testnet/contract/C1");
+    expect(explorerUrl(c, "tx", "abc")).toBe(
+      "https://stellar.expert/explorer/testnet/tx/abc",
+    );
+    expect(explorerUrl(c, "contract", "C1")).toBe(
+      "https://stellar.expert/explorer/testnet/contract/C1",
+    );
   });
 });

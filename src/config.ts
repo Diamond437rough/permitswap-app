@@ -1,5 +1,5 @@
 import { StrKey } from "@stellar/stellar-sdk";
-import { TESTNET, mainnet, type NetworkConfig } from "@permitswap/sdk";
+import { TESTNET, type NetworkConfig } from "@permitswap/sdk";
 
 export interface AppConfig {
   network: NetworkConfig;
@@ -17,7 +17,8 @@ type Env = Record<string, string | undefined>;
 function contractId(env: Env, key: string): string | undefined {
   const value = env[key]?.trim();
   if (!value) return undefined;
-  if (!StrKey.isValidContract(value)) throw new ConfigError(`${key} is not a contract id`);
+  if (!StrKey.isValidContract(value))
+    throw new ConfigError(`${key} is not a contract id`);
   return value;
 }
 
@@ -25,18 +26,9 @@ export function loadConfig(env: Env): AppConfig {
   const name = env["VITE_NETWORK"]?.trim() || "testnet";
   const rpcUrl = env["VITE_RPC_URL"]?.trim();
 
-  let network: NetworkConfig;
-  let explorerBase: string;
-  if (name === "testnet") {
-    network = rpcUrl ? { ...TESTNET, rpcUrl } : TESTNET;
-    explorerBase = "https://stellar.expert/explorer/testnet";
-  } else if (name === "mainnet") {
-    if (!rpcUrl) throw new ConfigError("mainnet needs VITE_RPC_URL, there is no public default");
-    network = mainnet(rpcUrl);
-    explorerBase = "https://stellar.expert/explorer/public";
-  } else {
-    throw new ConfigError(`VITE_NETWORK must be testnet or mainnet, got ${name}`);
-  }
+  if (name !== "testnet") throw new ConfigError("VITE_NETWORK must be testnet");
+  const network: NetworkConfig = rpcUrl ? { ...TESTNET, rpcUrl } : TESTNET;
+  const explorerBase = "https://stellar.expert/explorer/testnet";
 
   return {
     network,
