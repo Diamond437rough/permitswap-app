@@ -53,8 +53,8 @@ export function DiagnosisCard({
           decision when you submit.
         </p>
       ) : (
-        diagnosis.problems.map((problem) => (
-          <p className="problem" key={problem.code}>
+        diagnosis.problems.map((problem, index) => (
+          <p className="problem" key={`${problem.code}-${index}`}>
             {problem.message}
           </p>
         ))

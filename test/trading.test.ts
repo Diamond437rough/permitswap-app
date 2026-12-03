@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assetContractMessage,
   CANCELLED_MESSAGE,
   minimumReceived,
   SLIPPAGE_BPS,
@@ -59,6 +60,18 @@ describe("trade protection", () => {
     expect(swapDisabled({ ...ready, busy: true })).toBe(true);
     expect(swapDisabled({ ...ready, connected: false, ready: false })).toBe(
       false,
+    );
+  });
+  it("explains a missing trustline on issuer actions", () => {
+    const message = assetContractMessage(
+      new Error("HostError: Error(Contract, #13)"),
+    );
+    expect(message).toContain("no trustline");
+    expect(assetContractMessage(new Error("User declined"))).toBe(
+      CANCELLED_MESSAGE,
+    );
+    expect(assetContractMessage(new Error("Contract error #5"))).toBe(
+      "The contract refused this transaction.",
     );
   });
 });

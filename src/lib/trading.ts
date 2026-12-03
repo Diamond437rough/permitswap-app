@@ -1,4 +1,8 @@
-import { minAmountOut } from "@permitswap/sdk";
+import {
+  PermitswapError,
+  minAmountOut,
+  parseContractError,
+} from "@permitswap/sdk";
 
 export const CANCELLED_MESSAGE = "Cancelled in wallet.";
 export const SLIPPAGE_BPS = 50;
@@ -12,6 +16,23 @@ export function transactionMessage(error: unknown): string {
   if (/Contract error #\d+/i.test(message))
     return "The contract refused this transaction.";
   return message;
+}
+
+// the asset contract's own error for an account that never opened a trustline
+const TRUSTLINE_MISSING = 13;
+
+// for calls that go straight to an asset contract, where code 13 is not a pool error
+export function assetContractMessage(error: unknown): string {
+  const code =
+    error instanceof PermitswapError
+      ? error.code
+      : parseContractError(error)?.code;
+  if (code === TRUSTLINE_MISSING)
+    return (
+      "That account has no trustline to this asset yet. It has to add one " +
+      "before the issuer can authorize it or claw back from it."
+    );
+  return transactionMessage(error);
 }
 
 export function validPoolFee(value: string): boolean {

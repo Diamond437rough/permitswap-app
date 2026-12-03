@@ -6,7 +6,7 @@ import { ArrowIcon } from "../components/Icons";
 import { ClawbackForm } from "../components/ClawbackForm";
 import { short } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
-import { transactionMessage } from "../lib/trading";
+import { assetContractMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import { ErrorNote } from "../components/States";
 
@@ -49,7 +49,7 @@ export function IssuerView({
       setHash(result.hash);
       refresh();
     } catch (e) {
-      setError(transactionMessage(e));
+      setError(assetContractMessage(e));
     } finally {
       setBusy(false);
     }

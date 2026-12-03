@@ -3,7 +3,7 @@ import { Invoker, clawback } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { parseUnits } from "../lib/amounts";
-import { transactionMessage } from "../lib/trading";
+import { assetContractMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import { ErrorNote } from "./States";
 
@@ -39,7 +39,7 @@ export function ClawbackForm({
       setHash(result.hash);
       refresh();
     } catch (e) {
-      setError(transactionMessage(e));
+      setError(assetContractMessage(e));
     } finally {
       setBusy(false);
     }
