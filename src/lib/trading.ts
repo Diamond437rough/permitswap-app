@@ -20,3 +20,25 @@ export function validPoolFee(value: string): boolean {
     value.trim() !== "" && Number.isInteger(fee) && fee >= 0 && fee <= 1000
   );
 }
+
+export function swapButtonLabel(state: {
+  busy: boolean;
+  connected: boolean;
+  blocked: boolean;
+}): string {
+  if (state.busy) return "Confirm in wallet";
+  if (!state.connected) return "Connect wallet to swap";
+  return state.blocked ? "Trade not available" : "Swap assets";
+}
+
+// a signed-out user can still press the button, it opens the wallet
+export function swapDisabled(state: {
+  busy: boolean;
+  connected: boolean;
+  networkOk: boolean;
+  hasAmount: boolean;
+  ready: boolean;
+}): boolean {
+  if (state.busy || !state.hasAmount) return true;
+  return state.connected && (!state.networkOk || !state.ready);
+}

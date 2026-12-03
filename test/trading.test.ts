@@ -4,6 +4,8 @@ import {
   minimumReceived,
   SLIPPAGE_BPS,
   slippagePercent,
+  swapButtonLabel,
+  swapDisabled,
   transactionMessage,
   validPoolFee,
 } from "../src/lib/trading";
@@ -29,6 +31,34 @@ describe("trade protection", () => {
     );
     expect(transactionMessage(new Error("Network unavailable"))).toBe(
       "Network unavailable",
+    );
+  });
+  it("labels the swap button by what the user can do next", () => {
+    const base = { busy: false, connected: true, blocked: false };
+    expect(swapButtonLabel(base)).toBe("Swap assets");
+    expect(swapButtonLabel({ ...base, connected: false })).toBe(
+      "Connect wallet to swap",
+    );
+    expect(swapButtonLabel({ ...base, blocked: true })).toBe(
+      "Trade not available",
+    );
+    expect(swapButtonLabel({ ...base, busy: true })).toBe("Confirm in wallet");
+  });
+  it("keeps the swap button off until a connected wallet is ready", () => {
+    const ready = {
+      busy: false,
+      connected: true,
+      networkOk: true,
+      hasAmount: true,
+      ready: true,
+    };
+    expect(swapDisabled(ready)).toBe(false);
+    expect(swapDisabled({ ...ready, networkOk: false })).toBe(true);
+    expect(swapDisabled({ ...ready, ready: false })).toBe(true);
+    expect(swapDisabled({ ...ready, hasAmount: false })).toBe(true);
+    expect(swapDisabled({ ...ready, busy: true })).toBe(true);
+    expect(swapDisabled({ ...ready, connected: false, ready: false })).toBe(
+      false,
     );
   });
 });
