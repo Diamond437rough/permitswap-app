@@ -1,12 +1,12 @@
 # permitswap-app
 
-Web app for creating permitswap pools and swapping regulated assets on Stellar. It talks to the chain through `permitswap-sdk`, with no backend of its own.
+Web app for trading and providing liquidity in permitswap pools, the hookable AMM for regulated assets on Stellar. It talks to the chain through `permitswap-sdk` and a Freighter wallet, with no backend of its own.
 
-Work in progress.
+Every screen shows the issuer authorization side of the story: who may trade, who may hold shares, and whether a pool is still waiting for the issuer to clear it. Numbers come from live contract reads and SDK quotes only. There are no charts, volume or TVL because nothing on chain provides them.
 
 ## Stack
 
-Vite, React 19 and TypeScript. State is plain React for now. Tests run on Vitest.
+Vite, React 19 and TypeScript. State is plain React. Tests run on Vitest and formatting on Prettier.
 
 ## Running it
 
@@ -24,6 +24,7 @@ pnpm dev
 | `pnpm build` | typecheck, then production build into `dist/` |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm test` | Vitest |
+| `pnpm format` | Prettier over `src`, `scripts` and `test` |
 
 ## Configuration
 
@@ -38,20 +39,31 @@ Copy `.env.example` to `.env.local` and set what you need. Everything is read at
 
 A bad value shows up as a message on the page instead of a blank screen.
 
-## What is here
+## What it does
 
-- Live factory pool discovery and pool status reads.
-- Freighter wallet connection, network checks and SDK XDR signing.
-- Swap, add-liquidity and remove-liquidity quote surfaces.
-- SDK authorization diagnostics before transactions.
-- Factory pool creation and issuer authorization actions.
-- Responsive pool, liquidity and issuer views.
-- `src/chain.ts` builds the SDK Reader from environment configuration.
-- `test/` holds configuration tests.
+- **Swap.** Pick a pool or let the router find the best route across pools. Shows the quote, fee, price impact and the minimum received, runs the authorization pre-flight before signing, and after the swap shows what was received next to what was quoted. A two-hop route is flagged as two transactions that are not atomic.
+- **Liquidity.** Add and remove liquidity with the same quote and pre-flight. Shows your shares, your share of the pool and what they redeem for now, and sends shares to another address after checking the recipient.
+- **Pools.** Every pool from the factory with its pair, fee, reserves and whether the issuer has cleared it.
+- **Create pool.** Creates a pool through the factory for a pair, a hook and a fee.
+- **Issuer console.** Authorize or revoke a wallet or a pool, and claw back. Only works when the connected wallet is the issuer.
 
-The app intentionally does not add charts, historical volume or TVL. Its numeric pool state comes only from live contract reads and SDK quotes.
+The wallet must be on testnet. The app checks the wallet's network and keeps the submit buttons off until it matches. A signature the user cancels in the wallet is shown as a cancellation, not a failure.
 
-There is no wallet connection beyond Freighter, no routing state library and no backend. `@stellar/stellar-sdk` makes the bundle large, so the production build warns when chunk splitting could improve load time.
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `src/views` | one file per screen |
+| `src/components` | shared pieces such as the pre-flight card, quote grids and the notice |
+| `src/lib` | amounts, pool loading, trading helpers, the wallet module and the hooks that fetch quotes |
+| `scripts` | the testnet seed script |
+| `test` | unit tests for the amount, wallet, pool, routing and trading code |
+
+`DESIGN.md` explains the visual decisions. `NOTES.md` lists what the SDK is missing.
+
+## Not verified yet
+
+The pure code is tested and the pages render against a live factory. The signing flows (swap, liquidity, share transfer, pool creation, issuer actions) have not been run end to end through a real Freighter wallet. Run the seed script below, import the demo wallet and try them before relying on them.
 
 ## Seed a testnet deployment
 

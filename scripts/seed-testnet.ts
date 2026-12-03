@@ -1,5 +1,6 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+// the copy the permitswap sdk loads, a second install breaks instanceof checks
 import {
   Asset,
   Keypair,
@@ -13,13 +14,13 @@ import {
   Reader,
   TESTNET,
   assetContractId,
+  deployPermitswap,
   ensureAssetContract,
   keypairSigner,
   mint,
   setAuthorization,
   setUpRegulatedIssuer,
 } from "@permitswap/sdk";
-import { deployPermitswap } from "../../permitswap-sdk/dist/deploy.js";
 
 const unit = 10_000_000n;
 const wasmDir = resolve(
