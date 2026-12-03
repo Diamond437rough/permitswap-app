@@ -6,6 +6,7 @@ import { explorerUrl } from "../config";
 import { parseUnits } from "../lib/amounts";
 import { transactionMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
+import { ErrorNote } from "./States";
 
 export function ShareTransfer({
   chain,
@@ -125,18 +126,7 @@ export function ShareTransfer({
           ))}
         </div>
       )}
-      {error && (
-        <div
-          className={
-            error === "Cancelled in wallet."
-              ? "inline-alert"
-              : "inline-alert error"
-          }
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
+      {error && <ErrorNote message={error} />}
       {hash && (
         <p>
           <a

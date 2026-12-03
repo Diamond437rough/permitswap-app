@@ -1,4 +1,5 @@
 import type { Diagnosis } from "@permitswap/sdk";
+import { CANCELLED_MESSAGE } from "../lib/trading";
 import { ShieldIcon } from "./Icons";
 
 export function DiagnosisCard({
@@ -68,6 +69,19 @@ export function EmptyState({ title, text }: { title: string; text: string }) {
       <ShieldIcon size={24} />
       <h2>{title}</h2>
       <p>{text}</p>
+    </div>
+  );
+}
+
+// a rejected signature is the user's choice, so it is not styled as a failure
+export function ErrorNote({ message }: { message: string }) {
+  const cancelled = message === CANCELLED_MESSAGE;
+  return (
+    <div
+      className={cancelled ? "inline-alert" : "inline-alert error"}
+      role="alert"
+    >
+      {message}
     </div>
   );
 }

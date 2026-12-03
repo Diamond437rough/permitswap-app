@@ -11,7 +11,7 @@ import {
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
-import { EmptyState } from "../components/States";
+import { EmptyState, ErrorNote } from "../components/States";
 import { RouteAssets } from "../components/RouteAssets";
 import { SwapDetails } from "../components/SwapDetails";
 import { UNIT, short, units, parseUnits } from "../lib/amounts";
@@ -404,17 +404,7 @@ export function SwapView({
               {slippagePercent}% slippage minimum protects the trade.
             </p>
           )}
-          {error && (
-            <div
-              className={
-                error === "Cancelled in wallet."
-                  ? "inline-alert"
-                  : "inline-alert error"
-              }
-            >
-              {error}
-            </div>
-          )}
+          {error && <ErrorNote message={error} />}
           {result && (
             <div className="success-card">
               <strong>

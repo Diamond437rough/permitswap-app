@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CANCELLED_MESSAGE,
   minimumReceived,
   SLIPPAGE_BPS,
   slippagePercent,
@@ -21,7 +22,7 @@ describe("trade protection", () => {
   });
   it("describes wallet rejections neutrally", () => {
     expect(transactionMessage(new Error("User declined"))).toBe(
-      "Cancelled in wallet.",
+      CANCELLED_MESSAGE,
     );
     expect(transactionMessage(new Error("Contract error #5"))).toBe(
       "The contract refused this transaction.",

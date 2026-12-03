@@ -6,6 +6,7 @@ import { ArrowIcon } from "../components/Icons";
 import { short } from "../lib/amounts";
 import { transactionMessage, validPoolFee } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
+import { ErrorNote } from "../components/States";
 
 export function CreatePoolView({
   chain,
@@ -101,17 +102,7 @@ export function CreatePoolView({
             onChange={(e) => setFee(e.target.value)}
           />
         </label>
-        {error && (
-          <div
-            className={
-              error === "Cancelled in wallet."
-                ? "inline-alert"
-                : "inline-alert error"
-            }
-          >
-            {error}
-          </div>
-        )}
+        {error && <ErrorNote message={error} />}
         {hash && (
           <div className="success-card">
             <strong>Pool created</strong>

@@ -5,6 +5,7 @@ import { explorerUrl } from "../config";
 import { parseUnits } from "../lib/amounts";
 import { transactionMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
+import { ErrorNote } from "./States";
 
 export function ClawbackForm({
   chain,
@@ -76,18 +77,7 @@ export function ClawbackForm({
           placeholder="0.00"
         />
       </label>
-      {error && (
-        <div
-          className={
-            error === "Cancelled in wallet."
-              ? "inline-alert"
-              : "inline-alert error"
-          }
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
+      {error && <ErrorNote message={error} />}
       {hash && (
         <p>
           <a

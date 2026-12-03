@@ -8,6 +8,7 @@ import { short } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
 import { transactionMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
+import { ErrorNote } from "../components/States";
 
 export function IssuerView({
   chain,
@@ -95,17 +96,7 @@ export function IssuerView({
               Revoke
             </button>
           </div>
-          {error && (
-            <div
-              className={
-                error === "Cancelled in wallet."
-                  ? "inline-alert"
-                  : "inline-alert error"
-              }
-            >
-              {error}
-            </div>
-          )}
+          {error && <ErrorNote message={error} />}
           {hash && (
             <div className="success-card">
               <strong>Authorization submitted</strong>

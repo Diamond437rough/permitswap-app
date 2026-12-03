@@ -15,7 +15,7 @@ import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
 import { ShareTransfer } from "../components/ShareTransfer";
 import { Position } from "../components/Position";
-import { DiagnosisCard, EmptyState } from "../components/States";
+import { DiagnosisCard, EmptyState, ErrorNote } from "../components/States";
 import { units, exactUnits, parseUnits } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
 import {
@@ -327,17 +327,7 @@ export function LiquidityView({
               refreshed from a new quote before signing.
             </p>
           )}
-          {error && (
-            <div
-              className={
-                error === "Cancelled in wallet."
-                  ? "inline-alert"
-                  : "inline-alert error"
-              }
-            >
-              {error}
-            </div>
-          )}
+          {error && <ErrorNote message={error} />}
           {result && (
             <div className="success-card">
               <strong>{result.details}</strong>
