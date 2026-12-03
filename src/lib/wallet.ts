@@ -1,11 +1,20 @@
-import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/freighter-api";
+import {
+  getNetworkDetails,
+  requestAccess,
+  signTransaction,
+} from "@stellar/freighter-api";
 import { xdrSigner } from "@permitswap/sdk";
 
-export function matchesNetwork(walletPassphrase: string, expectedPassphrase: string): boolean {
+export function matchesNetwork(
+  walletPassphrase: string,
+  expectedPassphrase: string,
+): boolean {
   return walletPassphrase === expectedPassphrase;
 }
 
-export async function walletOnNetwork(expectedPassphrase: string): Promise<boolean> {
+export async function walletOnNetwork(
+  expectedPassphrase: string,
+): Promise<boolean> {
   const result = await getNetworkDetails();
   if (result.error) throw new Error(result.error.message);
   return matchesNetwork(result.networkPassphrase, expectedPassphrase);
@@ -22,7 +31,10 @@ export function walletSigner(address: string, passphrase: string) {
     if (!(await walletOnNetwork(passphrase))) {
       throw new Error("Switch your wallet to Stellar testnet before signing.");
     }
-    const result = await signTransaction(xdr, { networkPassphrase: passphrase, address });
+    const result = await signTransaction(xdr, {
+      networkPassphrase: passphrase,
+      address,
+    });
     if (result.error) throw new Error(result.error.message);
     return result.signedTxXdr;
   });

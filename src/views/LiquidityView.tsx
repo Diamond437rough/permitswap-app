@@ -1,0 +1,339 @@
+import { useEffect, useState } from "react";
+import {
+  FactoryClient,
+  Invoker,
+  PoolClient,
+  diagnoseAddLiquidity,
+  diagnoseRemoveLiquidity,
+  diagnoseSwap,
+  lpBalance,
+  quoteAddLiquidity,
+  quoteRemoveLiquidity,
+  quoteSwap,
+  setAuthorization,
+  type Diagnosis,
+  type RemoveLiquidityQuote,
+  type SwapQuote,
+} from "@permitswap/sdk";
+import type { Chain } from "../chain";
+import { explorerUrl } from "../config";
+import { ArrowIcon, ShieldIcon } from "../components/Icons";
+import { UNIT, short, units, exactUnits, parseUnits } from "../lib/amounts";
+import { walletSigner } from "../lib/wallet";
+import type { PoolView } from "../lib/pools";
+import { DiagnosisCard, EmptyState } from "../components/States";
+
+export function LiquidityView({
+  chain,
+  pools,
+  selectedPool,
+  setSelectedPool,
+  wallet,
+  networkOk,
+  connect,
+}: {
+  chain: Chain;
+  pools: PoolView[];
+  selectedPool: string;
+  setSelectedPool: (id: string) => void;
+  wallet: string;
+  networkOk: boolean;
+  connect: () => void;
+}) {
+  const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
+  const [mode, setMode] = useState<"add" | "remove">("add");
+  const [amountA, setAmountA] = useState("");
+  const [amountB, setAmountB] = useState("");
+  const [shares, setShares] = useState("");
+  const [quote, setQuote] = useState<unknown>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [balance, setBalance] = useState<bigint>(0n);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<string>("");
+
+  useEffect(() => {
+    if (!pool) return;
+    let active = true;
+    setQuote(null);
+    setDiagnosis(null);
+    const run = async () => {
+      setError("");
+      try {
+        if (mode === "add") {
+          const a = amountA ? parseUnits(amountA) : 0n;
+          const b = amountB ? parseUnits(amountB) : 0n;
+          if (a > 0n && b > 0n) {
+            const next = await quoteAddLiquidity(chain.reader, pool.id, a, b);
+            if (active) setQuote(next);
+          }
+          if (wallet) {
+            const next = await diagnoseAddLiquidity(chain.reader, pool.id, {
+              provider: wallet,
+              lpRecipient: wallet,
+            });
+            if (active) setDiagnosis(next);
+          }
+        } else {
+          const s = shares ? parseUnits(shares) : 0n;
+          if (s > 0n) {
+            const next = await quoteRemoveLiquidity(chain.reader, pool.id, s);
+            if (active) setQuote(next);
+          }
+          if (wallet) {
+            const next = await diagnoseRemoveLiquidity(chain.reader, pool.id, {
+              owner: wallet,
+              recipient: wallet,
+            });
+            if (active) setDiagnosis(next);
+          }
+        }
+        if (wallet) {
+          const next = await lpBalance(
+            chain.reader,
+            pool.config.lpToken,
+            wallet,
+          );
+          if (active) setBalance(next);
+        }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : String(e));
+      }
+    };
+    const timer = window.setTimeout(run, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [pool, mode, amountA, amountB, shares, wallet, chain.reader]);
+
+  if (!pool)
+    return (
+      <EmptyState
+        title="No pool selected"
+        text="Create or discover a pool before managing liquidity."
+      />
+    );
+
+  const execute = async () => {
+    if (!wallet) return connect();
+    setBusy(true);
+    setError("");
+    setResult("");
+    try {
+      const check =
+        mode === "add"
+          ? await diagnoseAddLiquidity(chain.reader, pool.id, {
+              provider: wallet,
+              lpRecipient: wallet,
+            })
+          : await diagnoseRemoveLiquidity(chain.reader, pool.id, {
+              owner: wallet,
+              recipient: wallet,
+            });
+      setDiagnosis(check);
+      if (!check.ok)
+        throw new Error(
+          "Authorization changed. Review the pre-flight details before signing.",
+        );
+      const invoker = Invoker.forNetwork(
+        chain.config.network,
+        walletSigner(wallet, chain.config.network.passphrase),
+        { pool: pool.id, hook: pool.config.hook, lpToken: pool.config.lpToken },
+      );
+      const client = new PoolClient(pool.id, chain.reader, invoker);
+      const res =
+        mode === "add"
+          ? await client.addLiquidity({
+              amountA: parseUnits(amountA),
+              amountB: parseUnits(amountB),
+              lpRecipient: wallet,
+              slippageBps: 50,
+            })
+          : await client.removeLiquidity({
+              shares: parseUnits(shares),
+              recipient: wallet,
+              slippageBps: 50,
+            });
+      setResult(res.hash);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addQuote = quote as {
+    amountA: bigint;
+    amountB: bigint;
+    shares: bigint;
+  } | null;
+  const removeQuote = quote as RemoveLiquidityQuote | null;
+
+  return (
+    <section className="trade-layout">
+      <div className="trade-column">
+        <div className="panel swap-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">POSITION</p>
+              <h2>Liquidity</h2>
+            </div>
+            <select
+              value={pool.id}
+              onChange={(e) => setSelectedPool(e.target.value)}
+            >
+              {pools.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.assets[0].symbol} / {item.assets[1].symbol}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="segment-control">
+            <button
+              className={mode === "add" ? "active" : ""}
+              onClick={() => setMode("add")}
+            >
+              Add
+            </button>
+            <button
+              className={mode === "remove" ? "active" : ""}
+              onClick={() => setMode("remove")}
+            >
+              Remove
+            </button>
+          </div>
+          {mode === "add" ? (
+            <>
+              <label className="amount-box">
+                <span className="amount-label">
+                  {pool.assets[0].symbol} amount
+                </span>
+                <div className="amount-row">
+                  <input
+                    value={amountA}
+                    onChange={(e) => setAmountA(e.target.value)}
+                    placeholder="0.00"
+                  />
+                  <span className="asset-chip">{pool.assets[0].symbol}</span>
+                </div>
+              </label>
+              <label className="amount-box">
+                <span className="amount-label">
+                  {pool.assets[1].symbol} amount
+                </span>
+                <div className="amount-row">
+                  <input
+                    value={amountB}
+                    onChange={(e) => setAmountB(e.target.value)}
+                    placeholder="0.00"
+                  />
+                  <span className="asset-chip">{pool.assets[1].symbol}</span>
+                </div>
+              </label>
+            </>
+          ) : (
+            <label className="amount-box">
+              <span className="amount-label">LP shares to remove</span>
+              <div className="amount-row">
+                <input
+                  value={shares}
+                  onChange={(e) => setShares(e.target.value)}
+                  placeholder="0.00"
+                />
+                <button
+                  className="max-button"
+                  onClick={() => setShares(exactUnits(balance))}
+                >
+                  MAX
+                </button>
+              </div>
+            </label>
+          )}
+          {mode === "add" && addQuote && (
+            <div className="quote-grid">
+              <span>
+                LP shares<strong>{units(addQuote.shares)}</strong>
+              </span>
+              <span>
+                {pool.assets[0].symbol}
+                <strong>
+                  {units(addQuote.amountA, pool.assets[0].decimals)}
+                </strong>
+              </span>
+              <span>
+                {pool.assets[1].symbol}
+                <strong>
+                  {units(addQuote.amountB, pool.assets[1].decimals)}
+                </strong>
+              </span>
+            </div>
+          )}
+          {mode === "remove" && removeQuote && (
+            <div className="quote-grid">
+              <span>
+                {pool.assets[0].symbol}
+                <strong>
+                  {units(removeQuote.amountA, pool.assets[0].decimals)}
+                </strong>
+              </span>
+              <span>
+                {pool.assets[1].symbol}
+                <strong>
+                  {units(removeQuote.amountB, pool.assets[1].decimals)}
+                </strong>
+              </span>
+            </div>
+          )}
+          {error && <div className="inline-alert error">{error}</div>}
+          {result && (
+            <div className="success-card">
+              <strong>Liquidity update submitted</strong>
+              <a
+                href={explorerUrl(chain.config, "tx", result)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View transaction <ArrowIcon size={14} />
+              </a>
+            </div>
+          )}
+          <button
+            className="primary-button"
+            disabled={
+              busy ||
+              (Boolean(wallet) && !networkOk) ||
+              (Boolean(wallet) && (!diagnosis?.ok || !quote))
+            }
+            onClick={execute}
+          >
+            {busy
+              ? "Confirm in wallet"
+              : !wallet
+                ? "Connect wallet"
+                : diagnosis && !diagnosis.ok
+                  ? "Liquidity not available"
+                  : mode === "add"
+                    ? "Add liquidity"
+                    : "Remove liquidity"}
+          </button>
+        </div>
+      </div>
+      <aside className="preflight-column">
+        <div className="pool-summary">
+          <p className="eyebrow">YOUR POSITION</p>
+          <div className="position-value">
+            <strong>{units(balance)}</strong>
+            <span>LP shares</span>
+          </div>
+          <div className="summary-row">
+            <span>Pool share</span>
+            <strong>Live balance</strong>
+          </div>
+        </div>
+        <DiagnosisCard diagnosis={diagnosis} wallet={wallet} />
+      </aside>
+    </section>
+  );
+}
