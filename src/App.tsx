@@ -38,7 +38,7 @@ interface PoolView {
   config: PoolConfig;
   reserveA: bigint;
   reserveB: bigint;
-  cleared: boolean;
+  cleared: boolean | null;
   assets: [AssetMeta, AssetMeta];
 }
 
@@ -106,7 +106,7 @@ export function App({ chain }: { chain: Chain | Error }) {
             return { id: token, symbol: String(symbol), name: String(name), decimals: Number(decimals) };
           };
           const [assetA, assetB, cleared] = await Promise.all([
-            meta(cfg.tokenA), meta(cfg.tokenB), poolCleared(reader, cfg.hook, id).catch(() => false),
+            meta(cfg.tokenA), meta(cfg.tokenB), poolCleared(reader, cfg.hook, id).catch(() => null),
           ]);
           return { id, config: cfg, reserveA, reserveB, cleared, assets: [assetA, assetB] };
         }));
@@ -156,6 +156,7 @@ export function App({ chain }: { chain: Chain | Error }) {
           <button className={tab === "liquidity" ? "active" : ""} onClick={() => setTab("liquidity")}><span className="nav-glyph">≋</span>Liquidity</button>
           <button className={tab === "pools" ? "active" : ""} onClick={() => setTab("pools")}><span className="nav-glyph">◫</span>Pools</button>
           <button className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}><span className="nav-glyph">＋</span>Create pool</button>
+          <button className={tab === "issuer" ? "active mobile-issuer" : "mobile-issuer"} onClick={() => setTab("issuer")}><ShieldIcon />Issuer</button>
         </nav>
 
         <div className="sidebar-bottom">
@@ -179,6 +180,8 @@ export function App({ chain }: { chain: Chain | Error }) {
             <button className="wallet-button" onClick={connect} disabled={walletBusy}>{walletBusy ? "Opening wallet" : "Connect wallet"}</button>
           )}
         </header>
+
+        <div className="intro-band"><div><span className="intro-kicker"><span className="status-dot" /> BUILT FOR PERMISSIONED MARKETS</span><h2>Liquidity with permission<br className="intro-break" /> built in.</h2><p>Trade and provide liquidity for regulated assets, using the authorization already managed by their issuers.</p></div><div className="intro-aside"><ShieldIcon size={24} /><span>ISSUER AUTHORIZATION</span><strong>Checked on-chain,<br />before you sign.</strong></div></div>
 
         {walletError && <div className="inline-alert error" role="alert">{walletError}</div>}
 
@@ -207,9 +210,9 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
   useEffect(() => {
     if (!pool) return;
     let active = true;
+    setQuote(null); setDiagnosis(null); setResult(null);
     const run = async () => {
       setError("");
-      setQuote(null); setDiagnosis(null); setResult(null);
       try {
         const parsed = amount ? parseUnits(amount) : 0n;
         if (parsed > 0n) {
@@ -231,7 +234,7 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
     return () => { active = false; window.clearTimeout(timer); };
   }, [amount, pool, direction, wallet, chain.reader]);
 
-  if (!pool) return <EmptyState title="No pools available" text="Configure a factory or wait for a pool to be created." />;
+  if (!pool) return <EmptyState title="Your market starts here" text="Connect a factory in your configuration to discover permissioned pools, or create one when your deployment is ready." />;
 
   const inAsset = pool.assets[direction]!;
   const outAsset = pool.assets[direction === 0 ? 1 : 0]!;
@@ -241,6 +244,9 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
     setBusy(true); setError(""); setResult(null);
     try {
       const amountIn = parseUnits(amount);
+      const check = await diagnoseSwap(chain.reader, pool.id, { sender: wallet, recipient: wallet, tokenIn: inAsset.id });
+      setDiagnosis(check);
+      if (!check.ok) throw new Error("Authorization changed. Review the pre-flight details before signing.");
       const signer = xdrSigner(wallet, chain.config.network.passphrase, async (xdr) => {
         const response = await signTransaction(xdr, { networkPassphrase: chain.config.network.passphrase, address: wallet });
         if (response.error) throw new Error(response.error.message);
@@ -288,10 +294,11 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
             <span>Minimum received<strong>{units((quote.amountOut * 9950n) / 10000n, outAsset.decimals)}</strong></span>
           </div>}
 
+          {quote && <p className="quote-note">Estimate based on the pool fee. The hook may change the fee; your 0.5% slippage minimum protects the trade.</p>}
           {error && <div className="inline-alert error">{error}</div>}
           {result && <div className="success-card"><strong>Swap submitted</strong><a href={explorerUrl(chain.config, "tx", result.hash)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}
 
-          <button className="primary-button" disabled={busy || (!!diagnosis && !diagnosis.ok) || !amount} onClick={execute}>
+          <button className="primary-button" disabled={busy || (Boolean(wallet) && (!diagnosis?.ok || !quote)) || !amount} onClick={execute}>
             {busy ? "Confirm in wallet" : !wallet ? "Connect wallet to swap" : diagnosis && !diagnosis.ok ? "Trade not available" : "Review swap"}
           </button>
         </div>
@@ -300,9 +307,9 @@ function SwapView({ chain, pools, selectedPool, setSelectedPool, wallet, connect
       <aside className="preflight-column">
         <div className="pool-summary">
           <p className="eyebrow">POOL STATUS</p>
-          <div className={pool.cleared ? "status-card clear" : "status-card waiting"}>
+          <div className={pool.cleared === true ? "status-card clear" : "status-card waiting"}>
             <span className="status-icon"><ShieldIcon /></span>
-            <div><strong>{pool.cleared ? "Issuer cleared" : "Waiting for issuer"}</strong><p>{pool.cleared ? "Both assets may be held by this pool." : "The pool cannot hold the regulated asset yet."}</p></div>
+            <div><strong>{pool.cleared === true ? "Issuer cleared" : pool.cleared === false ? "Waiting for issuer" : "Status unavailable"}</strong><p>{pool.cleared === true ? "Both assets may be held by this pool." : pool.cleared === false ? "The pool cannot hold the regulated asset yet." : "Could not read issuer clearance. Refresh to try again."}</p></div>
           </div>
           <div className="summary-row"><span>{inAsset.symbol} reserve</span><strong>{units(pool.assets[0].id === inAsset.id ? pool.reserveA : pool.reserveB, inAsset.decimals)}</strong></div>
           <div className="summary-row"><span>{outAsset.symbol} reserve</span><strong>{units(pool.assets[0].id === outAsset.id ? pool.reserveA : pool.reserveB, outAsset.decimals)}</strong></div>
@@ -322,8 +329,8 @@ function DiagnosisCard({ diagnosis, wallet }: { diagnosis: Diagnosis | null; wal
   return (
     <div className={diagnosis.ok ? "preflight-card approved" : "preflight-card blocked"}>
       <p className="eyebrow">PRE-FLIGHT</p>
-      <h3>{diagnosis.ok ? "Trade is cleared" : "Trade will be refused"}</h3>
-      {diagnosis.ok ? <p>No authorization problems were returned by the assets or hook.</p> : diagnosis.problems.map((problem) => <p className="problem" key={problem.code}>{problem.message}</p>)}
+      <h3>{diagnosis.ok ? "Authorization checks passed" : "Authorization check failed"}</h3>
+      {diagnosis.ok ? <p>No authorization problems were returned. The chain makes the final decision when you submit.</p> : diagnosis.problems.map((problem) => <p className="problem" key={problem.code}>{problem.message}</p>)}
     </div>
   );
 }
@@ -338,7 +345,7 @@ function PoolsView({ chain, pools, loading, error, onSelect, refresh }: { chain:
       <div className="pool-grid">
         {pools.map((pool) => (
           <article className="pool-card" key={pool.id}>
-            <div className="pool-card-top"><div className="asset-pair"><span className="asset-orb first">{pool.assets[0].symbol.slice(0, 1)}</span><span className="asset-orb second">{pool.assets[1].symbol.slice(0, 1)}</span></div><span className={pool.cleared ? "mini-status clear" : "mini-status waiting"}>{pool.cleared ? "Cleared" : "Waiting"}</span></div>
+            <div className="pool-card-top"><div className="asset-pair"><span className="asset-orb first">{pool.assets[0].symbol.slice(0, 1)}</span><span className="asset-orb second">{pool.assets[1].symbol.slice(0, 1)}</span></div><span className={pool.cleared === true ? "mini-status clear" : "mini-status waiting"}>{pool.cleared === true ? "Cleared" : pool.cleared === false ? "Waiting" : "Unknown"}</span></div>
             <h3>{pool.assets[0].symbol} <span>/</span> {pool.assets[1].symbol}</h3>
             <p className="pool-name">{pool.assets[0].name} · {pool.assets[1].name}</p>
             <div className="reserve-grid"><div><span>Reserve</span><strong>{units(pool.reserveA, pool.assets[0].decimals)} {pool.assets[0].symbol}</strong></div><div><span>Reserve</span><strong>{units(pool.reserveB, pool.assets[1].decimals)} {pool.assets[1].symbol}</strong></div></div>
@@ -367,20 +374,21 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
   useEffect(() => {
     if (!pool) return;
     let active = true;
+    setQuote(null); setDiagnosis(null);
     const run = async () => {
-      setError(""); setQuote(null); setDiagnosis(null);
+      setError("");
       try {
         if (mode === "add") {
           const a = amountA ? parseUnits(amountA) : 0n;
           const b = amountB ? parseUnits(amountB) : 0n;
-          if (a > 0n && b > 0n) setQuote(await quoteAddLiquidity(chain.reader, pool.id, a, b));
-          if (wallet) setDiagnosis(await diagnoseAddLiquidity(chain.reader, pool.id, { provider: wallet, lpRecipient: wallet }));
+          if (a > 0n && b > 0n) { const next = await quoteAddLiquidity(chain.reader, pool.id, a, b); if (active) setQuote(next); }
+          if (wallet) { const next = await diagnoseAddLiquidity(chain.reader, pool.id, { provider: wallet, lpRecipient: wallet }); if (active) setDiagnosis(next); }
         } else {
           const s = shares ? parseUnits(shares) : 0n;
-          if (s > 0n) setQuote(await quoteRemoveLiquidity(chain.reader, pool.id, s));
-          if (wallet) setDiagnosis(await diagnoseRemoveLiquidity(chain.reader, pool.id, { owner: wallet, recipient: wallet }));
+          if (s > 0n) { const next = await quoteRemoveLiquidity(chain.reader, pool.id, s); if (active) setQuote(next); }
+          if (wallet) { const next = await diagnoseRemoveLiquidity(chain.reader, pool.id, { owner: wallet, recipient: wallet }); if (active) setDiagnosis(next); }
         }
-        if (wallet) setBalance(await lpBalance(chain.reader, pool.config.lpToken, wallet));
+        if (wallet) { const next = await lpBalance(chain.reader, pool.config.lpToken, wallet); if (active) setBalance(next); }
       } catch (e) { if (active) setError(e instanceof Error ? e.message : String(e)); }
     };
     const timer = window.setTimeout(run, 300);
@@ -399,6 +407,11 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
     if (!wallet) return connect();
     setBusy(true); setError(""); setResult("");
     try {
+      const check = mode === "add"
+        ? await diagnoseAddLiquidity(chain.reader, pool.id, { provider: wallet, lpRecipient: wallet })
+        : await diagnoseRemoveLiquidity(chain.reader, pool.id, { owner: wallet, recipient: wallet });
+      setDiagnosis(check);
+      if (!check.ok) throw new Error("Authorization changed. Review the pre-flight details before signing.");
       const invoker = Invoker.forNetwork(chain.config.network, signerCallback(wallet), { pool: pool.id, hook: pool.config.hook, lpToken: pool.config.lpToken });
       const client = new PoolClient(pool.id, chain.reader, invoker);
       const res = mode === "add"
@@ -419,11 +432,11 @@ function LiquidityView({ chain, pools, selectedPool, setSelectedPool, wallet, co
           <div className="panel-heading"><div><p className="eyebrow">POSITION</p><h2>Liquidity</h2></div><select value={pool.id} onChange={(e) => setSelectedPool(e.target.value)}>{pools.map((item) => <option key={item.id} value={item.id}>{item.assets[0].symbol} / {item.assets[1].symbol}</option>)}</select></div>
           <div className="segment-control"><button className={mode === "add" ? "active" : ""} onClick={() => setMode("add")}>Add</button><button className={mode === "remove" ? "active" : ""} onClick={() => setMode("remove")}>Remove</button></div>
           {mode === "add" ? <><label className="amount-box"><span className="amount-label">{pool.assets[0].symbol} amount</span><div className="amount-row"><input value={amountA} onChange={(e) => setAmountA(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[0].symbol}</span></div></label><label className="amount-box"><span className="amount-label">{pool.assets[1].symbol} amount</span><div className="amount-row"><input value={amountB} onChange={(e) => setAmountB(e.target.value)} placeholder="0.00" /><span className="asset-chip">{pool.assets[1].symbol}</span></div></label></> : <label className="amount-box"><span className="amount-label">LP shares to remove</span><div className="amount-row"><input value={shares} onChange={(e) => setShares(e.target.value)} placeholder="0.00" /><button className="max-button" onClick={() => setShares(units(balance))}>MAX</button></div></label>}
-          {mode === "add" && addQuote && <div className="quote-grid"><span>LP shares<strong>{units(addQuote.shares)}</strong></span><span>Amount A<strong>{units(addQuote.amountA, pool.assets[0].decimals)}</strong></span><span>Amount B<strong>{units(addQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
+          {mode === "add" && addQuote && <div className="quote-grid"><span>LP shares<strong>{units(addQuote.shares)}</strong></span><span>{pool.assets[0].symbol}<strong>{units(addQuote.amountA, pool.assets[0].decimals)}</strong></span><span>{pool.assets[1].symbol}<strong>{units(addQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
           {mode === "remove" && removeQuote && <div className="quote-grid"><span>{pool.assets[0].symbol}<strong>{units(removeQuote.amountA, pool.assets[0].decimals)}</strong></span><span>{pool.assets[1].symbol}<strong>{units(removeQuote.amountB, pool.assets[1].decimals)}</strong></span></div>}
           {error && <div className="inline-alert error">{error}</div>}
           {result && <div className="success-card"><strong>Liquidity update submitted</strong><a href={explorerUrl(chain.config, "tx", result)} target="_blank" rel="noreferrer">View transaction <ArrowIcon size={14} /></a></div>}
-          <button className="primary-button" disabled={busy || (!!diagnosis && !diagnosis.ok)} onClick={execute}>{busy ? "Confirm in wallet" : !wallet ? "Connect wallet" : diagnosis && !diagnosis.ok ? "Liquidity not available" : mode === "add" ? "Add liquidity" : "Remove liquidity"}</button>
+          <button className="primary-button" disabled={busy || (Boolean(wallet) && (!diagnosis?.ok || !quote))} onClick={execute}>{busy ? "Confirm in wallet" : !wallet ? "Connect wallet" : diagnosis && !diagnosis.ok ? "Liquidity not available" : mode === "add" ? "Add liquidity" : "Remove liquidity"}</button>
         </div>
       </div>
       <aside className="preflight-column"><div className="pool-summary"><p className="eyebrow">YOUR POSITION</p><div className="position-value"><strong>{units(balance)}</strong><span>LP shares</span></div><div className="summary-row"><span>Pool share</span><strong>Live balance</strong></div></div><DiagnosisCard diagnosis={diagnosis} wallet={wallet} /></aside>
