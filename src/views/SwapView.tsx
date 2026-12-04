@@ -52,6 +52,8 @@ export function SwapView({
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SwapOutcome | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ amountIn?: string }>({});
+  const [impactConfirmed, setImpactConfirmed] = useState(false);
   const { quote, diagnosis, error, setDiagnosis, setError } = useSwapQuote(
     chain,
     pool,
@@ -103,6 +105,16 @@ export function SwapView({
 
   const execute = async () => {
     if (!wallet) return connect();
+    // field-level validation
+    const errors: { amountIn?: string } = {};
+    if (!amount || Number(amount) <= 0) {
+      errors.amountIn = "Enter an amount to swap.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
     setBusy(true);
     setError("");
     setResult(null);
@@ -223,6 +235,7 @@ export function SwapView({
                 onChange={(e) => {
                   setAmount(e.target.value);
                   setResult(null);
+                  if (fieldErrors.amountIn) setFieldErrors({});
                 }}
                 placeholder="0.00"
                 aria-label="Amount to pay"
@@ -233,6 +246,9 @@ export function SwapView({
               </span>
             </div>
           </label>
+          {fieldErrors.amountIn && (
+            <span className="field-error">{fieldErrors.amountIn}</span>
+          )}
 
           <button
             className="swap-direction"
@@ -279,17 +295,47 @@ export function SwapView({
             <SwapResult chain={chain} result={result} outAsset={outAsset} />
           )}
 
+          {displayQuote && Number(displayQuote.priceImpactBps) > 200 && (
+            <div
+              className={
+                Number(displayQuote.priceImpactBps) > 500
+                  ? "impact-warning high"
+                  : "impact-warning"
+              }
+            >
+              <strong>
+                Price impact: {(Number(displayQuote.priceImpactBps) / 100).toFixed(2)}%
+              </strong>
+              <span>
+                {Number(displayQuote.priceImpactBps) > 500
+                  ? "This trade will significantly move the market price."
+                  : "Your trade will move the market."}
+              </span>
+              {Number(displayQuote.priceImpactBps) > 500 && (
+                <label className="impact-confirm">
+                  <input
+                    type="checkbox"
+                    checked={impactConfirmed}
+                    onChange={(e) => setImpactConfirmed(e.target.checked)}
+                  />
+                  I understand and want to continue
+                </label>
+              )}
+            </div>
+          )}
+
           <button
             className="primary-button"
-            disabled={swapDisabled({
-              busy,
-              connected: Boolean(wallet),
-              networkOk,
-              hasAmount: Boolean(amount),
-              ready: automatic
-                ? Boolean(route)
-                : Boolean(diagnosis?.ok && quote),
-            })}
+            disabled={
+              busy ||
+              (Boolean(wallet) &&
+                ((!networkOk) ||
+                  (Boolean(amount) &&
+                    (automatic ? !route : !(diagnosis?.ok && quote))) ||
+                  (displayQuote !== null &&
+                    Number(displayQuote?.priceImpactBps) > 500 &&
+                    !impactConfirmed)))
+            }
             onClick={execute}
           >
             {swapButtonLabel({

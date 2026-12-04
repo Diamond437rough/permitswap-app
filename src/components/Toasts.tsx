@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -27,25 +28,39 @@ export function useToast(): Notify {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(1);
+  // track paused state so timers can check it
+  const paused = useRef(false);
 
   const dismiss = useCallback(
     (id: number) => setToasts((list) => dropToast(list, id)),
     [],
   );
+
   const notify = useCallback<Notify>(
     (input) => {
       const id = next.current++;
       setToasts((list) => pushToast(list, { ...input, id }));
-      window.setTimeout(() => dismiss(id), toastLifetime(input.tone));
+      const lifetime = toastLifetime(input.tone);
+      // use an interval so we can skip ticks while paused
+      let elapsed = 0;
+      const TICK = 200;
+      const timer = window.setInterval(() => {
+        if (!paused.current) elapsed += TICK;
+        if (elapsed >= lifetime) {
+          window.clearInterval(timer);
+          dismiss(id);
+        }
+      }, TICK);
     },
     [dismiss],
   );
+
   const value = useMemo(() => notify, [notify]);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <ToastStack toasts={toasts} dismiss={dismiss} />
+      <ToastStack toasts={toasts} dismiss={dismiss} paused={paused} />
     </ToastContext.Provider>
   );
 }
@@ -53,12 +68,58 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastStack({
   toasts,
   dismiss,
+  paused,
 }: {
   toasts: Toast[];
   dismiss: (id: number) => void;
+  paused: React.MutableRefObject<boolean>;
 }) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        // dismiss the most recently added toast (last in list)
+        setVisualPaused(false);
+        paused.current = false;
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [paused]);
+
+  const [visualPaused, setVisualPaused] = useState(false);
+
+  // separate Escape handler that dismisses the top toast
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // dismiss last toast in stack
+      setToastsRef.current?.();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  // store a ref to the dismiss-last function so the effect above can call it
+  const setToastsRef = useRef<(() => void) | null>(null);
+  setToastsRef.current = () => {
+    // find the last toast id by reading toasts length
+    if (toasts.length > 0) dismiss(toasts[toasts.length - 1]!.id);
+  };
+
   return (
-    <div className="toast-stack" aria-live="polite">
+    <div
+      className="toast-stack"
+      aria-live="polite"
+      data-paused={visualPaused ? "true" : undefined}
+      onMouseEnter={() => {
+        paused.current = true;
+        setVisualPaused(true);
+      }}
+      onMouseLeave={() => {
+        paused.current = false;
+        setVisualPaused(false);
+      }}
+    >
       {toasts.map((toast) => (
         <div
           className={`toast ${toast.tone}`}
