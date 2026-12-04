@@ -3,6 +3,7 @@ import { Invoker, setAuthorization } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
+import { useToast } from "../components/Toasts";
 import { ClawbackForm } from "../components/ClawbackForm";
 import { short } from "../lib/amounts";
 import type { PoolView } from "../lib/pools";
@@ -25,6 +26,7 @@ export function IssuerView({
   connect: () => void;
   refresh: () => void;
 }) {
+  const notify = useToast();
   const [asset, setAsset] = useState("");
   const [address, setAddress] = useState("");
   const [authorized, setAuthorized] = useState(true);
@@ -47,9 +49,22 @@ export function IssuerView({
         authorized,
       );
       setHash(result.hash);
+      notify({
+        tone: "success",
+        title: authorized ? "Address authorized" : "Authorization revoked",
+        detail: short(address),
+        links: [
+          {
+            label: "View transaction",
+            href: explorerUrl(chain.config, "tx", result.hash),
+          },
+        ],
+      });
       refresh();
     } catch (e) {
-      setError(assetContractMessage(e));
+      const message = assetContractMessage(e);
+      setError(message);
+      notify({ tone: "error", title: "Update failed", detail: message });
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@ import { short } from "../lib/amounts";
 import { transactionMessage, validPoolFee } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import { ErrorNote } from "../components/States";
+import { useToast } from "../components/Toasts";
 
 export function CreatePoolView({
   chain,
@@ -21,6 +22,7 @@ export function CreatePoolView({
   connect: () => void;
   onCreated: (id: string) => void;
 }) {
+  const notify = useToast();
   const [tokenA, setTokenA] = useState("");
   const [tokenB, setTokenB] = useState("");
   const [fee, setFee] = useState("30");
@@ -59,9 +61,22 @@ export function CreatePoolView({
         feeBps: parsedFee,
       });
       setHash(result.hash);
+      notify({
+        tone: "success",
+        title: "Pool created",
+        detail: short(result.pool),
+        links: [
+          {
+            label: "View transaction",
+            href: explorerUrl(chain.config, "tx", result.hash),
+          },
+        ],
+      });
       onCreated(result.pool);
     } catch (e) {
-      setError(transactionMessage(e));
+      const message = transactionMessage(e);
+      setError(message);
+      notify({ tone: "error", title: "Pool creation failed", detail: message });
     } finally {
       setBusy(false);
     }

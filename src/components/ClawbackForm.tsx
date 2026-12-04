@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Invoker, clawback } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { parseUnits } from "../lib/amounts";
+import { parseUnits, short } from "../lib/amounts";
 import { assetContractMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import { ErrorNote } from "./States";
+import { useToast } from "./Toasts";
 
 export function ClawbackForm({
   chain,
@@ -18,6 +19,7 @@ export function ClawbackForm({
   networkOk: boolean;
   refresh: () => void;
 }) {
+  const notify = useToast();
   const [asset, setAsset] = useState("");
   const [holder, setHolder] = useState("");
   const [amount, setAmount] = useState("");
@@ -37,9 +39,22 @@ export function ClawbackForm({
       );
       const result = await clawback(invoker, asset, holder, value);
       setHash(result.hash);
+      notify({
+        tone: "success",
+        title: "Clawback confirmed",
+        detail: `${amount} taken from ${short(holder)}`,
+        links: [
+          {
+            label: "View transaction",
+            href: explorerUrl(chain.config, "tx", result.hash),
+          },
+        ],
+      });
       refresh();
     } catch (e) {
-      setError(assetContractMessage(e));
+      const message = assetContractMessage(e);
+      setError(message);
+      notify({ tone: "error", title: "Clawback failed", detail: message });
     } finally {
       setBusy(false);
     }

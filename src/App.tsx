@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { getAddress, isConnected } from "@stellar/freighter-api";
-import { connectWallet, walletOnNetwork, walletSigner } from "./lib/wallet";
+import { connectWallet, walletOnNetwork } from "./lib/wallet";
 import type { Chain } from "./chain";
-import { explorerUrl } from "./config";
-import { ArrowIcon, CopyIcon, ShieldIcon, SwapIcon } from "./components/Icons";
+import { CopyIcon, ShieldIcon, SwapIcon } from "./components/Icons";
+import { ToastProvider, useToast } from "./components/Toasts";
 
 type Tab = "swap" | "pools" | "liquidity" | "create" | "issuer";
 
@@ -25,11 +25,16 @@ export function App({ chain }: { chain: Chain | Error }) {
       </main>
     );
   }
-  return <AppContent chain={chain} />;
+  return (
+    <ToastProvider>
+      <AppContent chain={chain} />
+    </ToastProvider>
+  );
 }
 
 function AppContent({ chain }: { chain: Chain }) {
   const { config, reader } = chain;
+  const notify = useToast();
   const [tab, setTab] = useState<Tab>("swap");
   const [wallet, setWallet] = useState("");
   const [walletBusy, setWalletBusy] = useState(false);
@@ -93,7 +98,9 @@ function AppContent({ chain }: { chain: Chain }) {
   };
 
   const copyAddress = async () => {
-    if (wallet) await navigator.clipboard?.writeText(wallet);
+    if (!wallet) return;
+    await navigator.clipboard?.writeText(wallet);
+    notify({ tone: "info", title: "Address copied" });
   };
 
   const selected = pools.find((pool) => pool.id === selectedPool) ?? pools[0];

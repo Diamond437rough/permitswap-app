@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
 import { ArrowIcon } from "../components/Icons";
+import { useToast } from "../components/Toasts";
 import { LiquidityFields } from "../components/LiquidityFields";
 import { LiquidityQuotes } from "../components/LiquidityQuotes";
 import { Position } from "../components/Position";
@@ -35,6 +36,7 @@ export function LiquidityView({
   connect: () => void;
   refresh: () => void;
 }) {
+  const notify = useToast();
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [mode, setMode] = useState<LiquidityMode>("add");
   const [input, setInput] = useState<LiquidityAmounts>({
@@ -74,13 +76,36 @@ export function LiquidityView({
     setError("");
     setResult(null);
     try {
-      setResult(
-        await submitLiquidity(chain, pool, wallet, mode, input, setDiagnosis),
+      const outcome = await submitLiquidity(
+        chain,
+        pool,
+        wallet,
+        mode,
+        input,
+        setDiagnosis,
       );
+      setResult(outcome);
+      notify({
+        tone: "success",
+        title: mode === "add" ? "Liquidity added" : "Liquidity removed",
+        detail: outcome.details,
+        links: [
+          {
+            label: "View transaction",
+            href: explorerUrl(chain.config, "tx", outcome.hash),
+          },
+        ],
+      });
       setPositionVersion((n) => n + 1);
       refresh();
     } catch (e) {
-      setError(transactionMessage(e));
+      const message = transactionMessage(e);
+      setError(message);
+      notify({
+        tone: "error",
+        title: "Liquidity update failed",
+        detail: message,
+      });
     } finally {
       setBusy(false);
     }

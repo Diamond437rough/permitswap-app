@@ -3,10 +3,11 @@ import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import { Invoker, diagnoseLpTransfer, type Diagnosis } from "@permitswap/sdk";
 import type { Chain } from "../chain";
 import { explorerUrl } from "../config";
-import { parseUnits } from "../lib/amounts";
+import { parseUnits, short } from "../lib/amounts";
 import { transactionMessage } from "../lib/trading";
 import { walletSigner } from "../lib/wallet";
 import { ErrorNote } from "./States";
+import { useToast } from "./Toasts";
 
 export function ShareTransfer({
   chain,
@@ -23,6 +24,7 @@ export function ShareTransfer({
   networkOk: boolean;
   refresh: () => void;
 }) {
+  const notify = useToast();
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
@@ -78,9 +80,22 @@ export function ShareTransfer({
         nativeToScVal(value, { type: "i128" }),
       ]);
       setHash(result.hash);
+      notify({
+        tone: "success",
+        title: "Shares sent",
+        detail: `${amount} shares sent to ${short(to)}`,
+        links: [
+          {
+            label: "View transaction",
+            href: explorerUrl(chain.config, "tx", result.hash),
+          },
+        ],
+      });
       refresh();
     } catch (e) {
-      setError(transactionMessage(e));
+      const message = transactionMessage(e);
+      setError(message);
+      notify({ tone: "error", title: "Transfer failed", detail: message });
     } finally {
       setBusy(false);
     }

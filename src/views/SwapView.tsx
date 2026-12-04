@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { Chain } from "../chain";
 import { ArrowIcon } from "../components/Icons";
+import { useToast } from "../components/Toasts";
+import { explorerUrl } from "../config";
 import { RouteAssets } from "../components/RouteAssets";
 import { RoutePanel } from "../components/RoutePanel";
 import { EmptyState, ErrorNote } from "../components/States";
@@ -41,6 +43,7 @@ export function SwapView({
   connect: () => void;
   refresh: () => void;
 }) {
+  const notify = useToast();
   const pool = pools.find((item) => item.id === selectedPool) ?? pools[0];
   const [direction, setDirection] = useState(0);
   const [automatic, setAutomatic] = useState(false);
@@ -105,7 +108,7 @@ export function SwapView({
     setResult(null);
     try {
       if (!displayQuote) throw new Error("Wait for a current quote.");
-      setResult(
+      const outcome =
         automatic && route
           ? await swapAlongRoute(chain, pools, pool, wallet, route)
           : await swapInPool(
@@ -116,16 +119,26 @@ export function SwapView({
               parseUnits(amount),
               quote!,
               setDiagnosis,
-            ),
-      );
+            );
+      setResult(outcome);
+      notify({
+        tone: "success",
+        title: "Swap confirmed",
+        detail: `Received ${units(outcome.amountOut, outAsset.decimals, 7)} ${outAsset.symbol}`,
+        links: outcome.hashes.map((hash, index) => ({
+          label: `Transaction ${index + 1}`,
+          href: explorerUrl(chain.config, "tx", hash),
+        })),
+      });
       refresh();
     } catch (e) {
       const message = transactionMessage(e);
-      setError(
+      const full =
         automatic && route?.hops.length === 2
           ? `${message} ${MIDDLE_ASSET_NOTE}`
-          : message,
-      );
+          : message;
+      setError(full);
+      notify({ tone: "error", title: "Swap failed", detail: full });
     } finally {
       setBusy(false);
     }
