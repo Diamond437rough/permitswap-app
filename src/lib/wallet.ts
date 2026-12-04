@@ -44,3 +44,28 @@ export function walletSigner(address: string, passphrase: string) {
     return result.signedTxXdr;
   });
 }
+
+const DISCONNECTED_KEY = "permitswap.disconnected";
+
+// Freighter has no disconnect call, so the app remembers the choice itself
+export function wasDisconnected(
+  storage: Pick<Storage, "getItem"> | undefined = safeStorage(),
+): boolean {
+  return storage?.getItem(DISCONNECTED_KEY) === "1";
+}
+
+export function markDisconnected(
+  gone: boolean,
+  storage: Pick<Storage, "setItem" | "removeItem"> | undefined = safeStorage(),
+): void {
+  if (gone) storage?.setItem(DISCONNECTED_KEY, "1");
+  else storage?.removeItem(DISCONNECTED_KEY);
+}
+
+function safeStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}

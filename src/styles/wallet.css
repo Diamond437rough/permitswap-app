@@ -1,0 +1,36 @@
+.wallet-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wallet-disconnect {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: #6b2018;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wallet-disconnect:hover {
+  background: #fdf5f4;
+  border-color: #e3b8b4;
+}
+@media (max-width: 760px) {
+  .wallet-disconnect {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  .wallet-disconnect span {
+    display: none;
+  }
+  .wallet-group .wallet-button.connected svg {
+    display: none;
+  }
+}

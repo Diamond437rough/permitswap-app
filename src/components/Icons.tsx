@@ -96,3 +96,23 @@ export function CopyIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+export function PowerIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 3v8M7.2 6.6a7 7 0 109.6 0"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

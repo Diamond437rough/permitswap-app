@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { getAddress, isConnected } from "@stellar/freighter-api";
-import { connectWallet, walletOnNetwork } from "./lib/wallet";
+import {
+  connectWallet,
+  markDisconnected,
+  walletOnNetwork,
+  wasDisconnected,
+} from "./lib/wallet";
 import type { Chain } from "./chain";
-import { CopyIcon, ShieldIcon, SwapIcon } from "./components/Icons";
+import { CopyIcon, PowerIcon, ShieldIcon, SwapIcon } from "./components/Icons";
 import { ToastProvider, useToast } from "./components/Toasts";
 
 type Tab = "swap" | "pools" | "liquidity" | "create" | "issuer";
@@ -49,6 +54,7 @@ function AppContent({ chain }: { chain: Chain }) {
   } = usePools(reader, config.factoryId, refresh);
 
   useEffect(() => {
+    if (wasDisconnected()) return;
     isConnected()
       .then((result) => {
         if (result.isConnected)
@@ -90,6 +96,7 @@ function AppContent({ chain }: { chain: Chain }) {
     setWalletError("");
     try {
       setWallet(await connectWallet());
+      markDisconnected(false);
     } catch (e) {
       setWalletError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -101,6 +108,18 @@ function AppContent({ chain }: { chain: Chain }) {
     if (!wallet) return;
     await navigator.clipboard?.writeText(wallet);
     notify({ tone: "info", title: "Address copied" });
+  };
+
+  const disconnect = () => {
+    markDisconnected(true);
+    setWallet("");
+    setWalletError("");
+    notify({
+      tone: "info",
+      title: "Wallet disconnected",
+      detail:
+        "Connect again any time. To remove this site's access entirely, do it in Freighter's settings.",
+    });
   };
 
   const selected = pools.find((pool) => pool.id === selectedPool) ?? pools[0];
@@ -188,15 +207,25 @@ function AppContent({ chain }: { chain: Chain }) {
             </h1>
           </div>
           {wallet ? (
-            <button
-              className="wallet-button connected"
-              onClick={copyAddress}
-              title={wallet}
-            >
-              <span className="wallet-avatar">{wallet.slice(1, 3)}</span>
-              <span>{short(wallet)}</span>
-              <CopyIcon />
-            </button>
+            <div className="wallet-group">
+              <button
+                className="wallet-button connected"
+                onClick={copyAddress}
+                title={wallet}
+              >
+                <span className="wallet-avatar">{wallet.slice(1, 3)}</span>
+                <span>{short(wallet)}</span>
+                <CopyIcon />
+              </button>
+              <button
+                className="wallet-disconnect"
+                onClick={disconnect}
+                aria-label="Disconnect wallet"
+              >
+                <PowerIcon />
+                <span>Disconnect</span>
+              </button>
+            </div>
           ) : (
             <button
               className="wallet-button"
