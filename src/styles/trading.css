@@ -353,6 +353,45 @@
   color: #82502e;
   background: #fff8f2;
 }
+.field-error {
+  display: block;
+  margin: -8px 0 8px;
+  color: #b46c3d;
+  font-size: 11px;
+}
+.impact-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #d4b96a;
+  border-radius: 8px;
+  background: #fdf8e8;
+  color: #7a5d1e;
+  font-size: 11px;
+}
+.impact-warning strong {
+  font-size: 12px;
+  color: #6b4f18;
+}
+.impact-warning.high {
+  border-color: #e8a07a;
+  background: #fff4ee;
+  color: #7a3e1e;
+}
+.impact-warning.high strong {
+  color: #6b2c18;
+}
+.impact-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
 .success-card {
   display: flex;
   align-items: center;
