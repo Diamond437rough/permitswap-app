@@ -15,12 +15,18 @@ export function units(value: bigint, decimals = 7, precision = 4) {
   return digits ? `${whole}.${digits}` : whole.toString();
 }
 
-export function parseUnits(value: string) {
+export function parseUnits(value: string, decimals = 7) {
   const trimmed = value.trim();
   if (!trimmed || !/^\d*(\.\d*)?$/.test(trimmed)) return 0n;
   const [whole = "0", fraction = ""] = trimmed.split(".");
-  if (fraction.length > 7) throw new Error("Use no more than 7 decimal places");
-  return BigInt(whole || "0") * UNIT + BigInt(fraction.padEnd(7, "0") || "0");
+  if (fraction.length > decimals)
+    throw new Error(`Use no more than ${decimals} decimal places`);
+  const base = 10n ** BigInt(decimals);
+  return BigInt(whole || "0") * base + BigInt(fraction.padEnd(decimals, "0") || "0");
+}
+
+export function formatUnits(value: bigint, decimals = 7): string {
+  return units(value, decimals, decimals);
 }
 
 export function exactUnits(value: bigint, decimals = 7) {

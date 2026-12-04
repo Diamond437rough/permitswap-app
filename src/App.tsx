@@ -37,21 +37,56 @@ export function App({ chain }: { chain: Chain | Error }) {
   );
 }
 
+const VALID_TABS: Tab[] = ["swap", "pools", "liquidity", "create", "issuer"];
+
+function readUrlTab(): Tab {
+  try {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return VALID_TABS.includes(t as Tab) ? (t as Tab) : "swap";
+  } catch {
+    return "swap";
+  }
+}
+
+function readUrlPool(): string {
+  try {
+    return new URLSearchParams(window.location.search).get("pool") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function AppContent({ chain }: { chain: Chain }) {
   const { config, reader } = chain;
   const notify = useToast();
-  const [tab, setTab] = useState<Tab>("swap");
+  const [tab, setTab] = useState<Tab>(readUrlTab);
   const [wallet, setWallet] = useState("");
   const [walletBusy, setWalletBusy] = useState(false);
   const [networkOk, setNetworkOk] = useState(false);
   const [walletError, setWalletError] = useState("");
-  const [selectedPool, setSelectedPool] = useState("");
+  const [selectedPool, setSelectedPool] = useState(readUrlPool);
   const [refresh, setRefresh] = useState(0);
   const {
     pools,
     loading: poolLoading,
     error: chainError,
   } = usePools(reader, config.factoryId, refresh);
+
+  // sync tab and pool to URL for shareability
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams();
+      params.set("tab", tab);
+      if (selectedPool) params.set("pool", selectedPool);
+      window.history.replaceState(null, "", `?${params}`);
+    } catch {}
+  }, [tab, selectedPool]);
+
+  // auto-refresh pools every 30 seconds
+  useEffect(() => {
+    const id = window.setInterval(() => setRefresh((n) => n + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (wasDisconnected()) return;
