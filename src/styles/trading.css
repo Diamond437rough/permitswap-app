@@ -319,6 +319,8 @@
   color: #737f77;
   font-size: 11px;
   line-height: 1.55;
+  /* messages carry full contract ids with no spaces to break on */
+  overflow-wrap: anywhere;
 }
 .preflight-card.approved {
   border-left: 3px solid #3d9470;
